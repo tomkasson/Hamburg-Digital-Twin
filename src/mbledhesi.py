@@ -39,5 +39,10 @@ if __name__ == "__main__":
     try:
         main()
     except Exception:
-        log.exception("Mbledhja dështoi")
-        raise
+        log.exception("Mbledhja e trafikut dështoi")
+    # Faza 6: burimet e tjera të qytetit (karikimi, StadtRAD, fluksi, moti, Elba)
+    try:
+        import mbledhesi_qyteti
+        mbledhesi_qyteti.main()
+    except Exception:
+        log.exception("Mbledhja e burimeve të qytetit dështoi")

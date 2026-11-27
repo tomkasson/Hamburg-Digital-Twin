@@ -31,6 +31,7 @@ QGIS (Temporal Controller) · Web (Faza 4) · 3D (Faza 5)
 | `src/ngre_databazen.py` | Krijon databazën dhe skemën (një herë) |
 | `src/ngarko_historine.py` | Ngarkon historinë e sensorëve aktivë |
 | `src/mbledhesi.py` | Mbledhja e rregullt çdo 15 min |
+| `src/mbledhesi_qyteti.py` | Burimet e tjera të qytetit (niset nga mbledhesi.py) → skema `qyteti` |
 | `src/analiza.py` | Raporti HTML (profili, pikët, cilësia) → `raporte/` |
 | `src/ngarko_rruget.py` | Rrugët nga OSM (Overpass) + map-matching me sensorët |
 | `src/server.py` | Serveri i hartës web (API nga PostGIS) |
@@ -51,6 +52,9 @@ QGIS (Temporal Controller) · Web (Faza 4) · 3D (Faza 5)
 - **v_matjet**: matjet me gjeometrinë, për Temporal Controller në QGIS
 - **v_gjendja_tani**: matja më e fundit e çdo sensori
 - **v_profili_orar**: mesatarja sipas orës së ditës
+
+Skema `qyteti` (Faza 6): **objektet** (stacione, pika karikimi, segmente) + **matjet** (numër, tekst ose JSON),
+me views `v_karikimi_tani`, `v_stadtrad_tani`, `v_fluksi_tani`, `v_konteksti_tani`.
 
 ## Nisja
 
@@ -83,7 +87,9 @@ database `hamburg_twin`, user `postgres`. Pastaj tërhiq `trafiku.v_matjet`
 - [x] Faza 4: harta web, rrugët me ngjyra sipas trafikut (MapLibre)
 - [x] Faza 5a: 3D në hartën web (ndërtesat OSM + kolonat e trafikut)
 - [x] Faza 5b: qyteti 3D me ndërtesat zyrtare LoD2 (basemap.de 3D Tiles, CesiumJS) → `web/3d.html`
-- [ ] Faza 6: paralajmërime (cikli në dy drejtime)
+- [x] Faza 6: më shumë burime: ⚡ karikimi elektrik, 🚲 StadtRAD, 🚦 fluksi (parashikim LSBG), 🌡 moti (DWD/Bright Sky), 🌊 Elba (PEGELONLINE)
+- [ ] Faza 7: paralajmërime (cikli në dy drejtime)
 
-Burimet: Freie und Hansestadt Hamburg, Urban Data Platform (iot.hamburg.de) · © OpenStreetMap contributors ·
+Burimet: Freie und Hansestadt Hamburg, Urban Data Platform (iot.hamburg.de) · DWD përmes Bright Sky ·
+WSV PEGELONLINE · © OpenStreetMap contributors ·
 ndërtesat 3D © basemap.de / BKG, GeoBasis-DE.

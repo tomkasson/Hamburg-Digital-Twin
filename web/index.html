@@ -9,6 +9,10 @@
 <style>
   #harta { position: absolute; inset: 0; }
   .maplibregl-popup-content { background: #161b24; color: var(--ink); border-radius: 10px; padding: 10px 12px; }
+  #shtresat { top: 16px; right: 56px; width: 250px; padding: 12px 14px; }
+  #shtresat label { display: flex; gap: 8px; align-items: center; margin-top: 7px; cursor: pointer; }
+  #shtresat .kont { margin-top: 4px; font-size: 13px; }
+  #elba-grafik { width: 100%; height: 34px; display: block; margin-top: 4px; }
   .maplibregl-popup-tip { border-top-color: #161b24 !important; border-bottom-color: #161b24 !important; }
 </style>
 </head>
@@ -16,6 +20,17 @@
 <div id="harta"></div>
 <div id="ngarkimi">Po ngarkoj të dhënat nga PostGIS…</div>
 <div id="info" class="panel"></div>
+<div id="shtresat" class="panel">
+  <div class="sub">Qyteti tani</div>
+  <div class="kont" id="moti">🌡 …</div>
+  <div class="kont" id="elba">🌊 …</div>
+  <canvas id="elba-grafik" title="Niveli i Elbës, 48 orët e fundit"></canvas>
+  <div class="sub" style="margin-top:8px">Shtresat</div>
+  <label><input type="checkbox" data-shtresa="karikimi"> ⚡ Karikimi elektrik</label>
+  <label><input type="checkbox" data-shtresa="stadtrad"> 🚲 StadtRAD</label>
+  <label><input type="checkbox" data-shtresa="fluksi"> 🚦 Fluksi <span class="sub">(parashikim)</span></label>
+  <div class="sub" id="shtresa-info"></div>
+</div>
 <div id="legjenda" class="panel">
   <div class="sub">Ngarkesa = automjete tani ÷ piku normal i asaj rruge</div>
   <div class="shkalla"></div>
@@ -115,9 +130,106 @@ harta.on("load", async () => {
                       : { pitch: 0, bearing: 0, duration: 1200 });
   });
 
+  shto_qytetin();
   await K.ngarko();
   document.getElementById("ngarkimi").remove();
 });
+
+// =============================================================================
+// Faza 6: burimet e tjera të qytetit (gjendja tani, rifreskohen çdo 5 min)
+// =============================================================================
+const IKONAT = { "clear-day": "☀️", "clear-night": "🌙", "partly-cloudy-day": "⛅", "partly-cloudy-night": "☁️",
+  cloudy: "☁️", fog: "🌫️", wind: "💨", rain: "🌧️", sleet: "🌨️", snow: "❄️", hail: "🌨️", thunderstorm: "⛈️" };
+const ora = k => new Date(k).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+
+function shto_qytetin() {
+  const bosh = { type: "FeatureCollection", features: [] };
+  for (const emri of ["karikimi", "stadtrad", "fluksi"]) harta.addSource("q-" + emri, { type: "geojson", data: bosh });
+
+  harta.addLayer({ id: "q-fluksi", type: "line", source: "q-fluksi", layout: { visibility: "none", "line-cap": "round" },
+    paint: { "line-width": 2.5, "line-opacity": 0.9, "line-color": ["match", ["get", "klasa"],
+      "fliessend", "#2ecc71", "dicht", "#f1c40f", ["zaehfliessend", "zähfließend", "stockend"], "#e67e22",
+      "stau", "#c0392b", "#7f8c8d"] } }, "sensoret");
+  harta.addLayer({ id: "q-karikimi", type: "circle", source: "q-karikimi", layout: { visibility: "none" },
+    paint: { "circle-radius": ["+", 3, ["*", 1.5, ["sqrt", ["get", "pika"]]]],
+      "circle-stroke-color": "#0d1117", "circle-stroke-width": 1,
+      "circle-color": ["case",
+        ["==", ["get", "te_lira"], ["get", "pika"]], "#2ecc71",      // të gjitha të lira
+        [">", ["get", "te_lira"], 0], "#f1c40f",                     // disa të lira
+        [">", ["get", "ne_perdorim"], 0], "#e74c3c",                 // të gjitha të zëna
+        "#7f8c8d"] } });                                             // jashtë pune / e panjohur
+  harta.addLayer({ id: "q-stadtrad", type: "circle", source: "q-stadtrad", layout: { visibility: "none" },
+    paint: { "circle-radius": ["interpolate", ["linear"], ["coalesce", ["get", "bicikleta"], 0], 0, 3, 30, 11],
+      "circle-color": ["case", ["==", ["coalesce", ["get", "bicikleta"], 0], 0], "#e74c3c", "#1abc9c"],
+      "circle-opacity": 0.85, "circle-stroke-color": "#0d1117", "circle-stroke-width": 1 } });
+
+  const popup = new maplibregl.Popup({ closeButton: true, offset: 8 });
+  const teksti = {
+    karikimi: p => `<b>⚡ ${p.stacioni}</b><br>${p.operatori ?? ""}<br>
+      ${p.te_lira} të lira · ${p.ne_perdorim} në përdorim${p.jashte_pune ? ` · ${p.jashte_pune} jashtë pune` : ""}
+      <br><span style="color:#8b95a7">${p.koha_fundit ? "përditësuar " + ora(p.koha_fundit) : ""}</span>`,
+    stadtrad: p => `<b>🚲 ${p.emri ?? "StadtRAD"}</b><br>${p.bicikleta ?? 0} biçikleta
+      ${p.bicikleta_transporti != null ? ` · ${p.bicikleta_transporti} transporti` : ""}`,
+    fluksi: p => `<b>🚦 ${p.klasa ?? "pa të dhëna"}</b><br>parashikim LSBG · ${p.koha_fundit ? new Date(p.koha_fundit).toLocaleString("de-DE") : ""}`
+  };
+  for (const emri of Object.keys(teksti)) {
+    harta.on("click", "q-" + emri, e => popup.setLngLat(e.lngLat).setHTML(teksti[emri](e.features[0].properties)).addTo(harta));
+    harta.on("mouseenter", "q-" + emri, () => harta.getCanvas().style.cursor = "pointer");
+    harta.on("mouseleave", "q-" + emri, () => harta.getCanvas().style.cursor = "");
+  }
+
+  async function rifresko_shtresen(emri) {
+    const data = await merr("/api/qyteti/" + emri);
+    harta.getSource("q-" + emri).setData(data);
+    const info = document.getElementById("shtresa-info");
+    if (emri === "fluksi") {
+      const kohe = data.features.map(f => f.properties.koha_fundit).filter(Boolean).sort();
+      info.textContent = kohe.length ? `Fluksi: ${data.features.length} segmente · i fundit ${new Date(kohe.at(-1)).toLocaleString("de-DE")}` : "";
+    }
+    if (emri === "karikimi") {
+      const t = data.features.reduce((a, f) => [a[0] + f.properties.te_lira, a[1] + f.properties.pika], [0, 0]);
+      info.textContent = `Karikimi: ${t[0]} nga ${t[1]} pika të lira`;
+    }
+    if (emri === "stadtrad") {
+      const b = data.features.reduce((a, f) => a + (f.properties.bicikleta ?? 0), 0);
+      info.textContent = `StadtRAD: ${b} biçikleta në ${data.features.length} stacione`;
+    }
+  }
+  for (const cb of document.querySelectorAll("#shtresat input[data-shtresa]")) {
+    cb.addEventListener("change", async () => {
+      const emri = cb.dataset.shtresa;
+      harta.setLayoutProperty("q-" + emri, "visibility", cb.checked ? "visible" : "none");
+      if (cb.checked) await rifresko_shtresen(emri);
+    });
+  }
+
+  async function rifresko_kontekstin() {
+    const k = await merr("/api/konteksti");
+    const m = k.tani.moti, e = k.tani.elba;
+    if (m) {
+      const d = m.te_dhena ?? {};
+      document.getElementById("moti").innerHTML = `${IKONAT[m.tekst] ?? "🌡"} <b>${m.vlera?.toFixed(1)} °C</b>
+        · 💧 ${d.reshjet_mm_ore ?? 0} mm/orë · 💨 ${Math.round(d.era_kmh ?? 0)} km/h <span class="sub">${ora(m.koha)}</span>`;
+    }
+    if (e) {
+      const t = e.te_dhena?.trend, shigjeta = t === 1 ? "↗" : t === -1 ? "↘" : "→";
+      document.getElementById("elba").innerHTML = `🌊 Elba St. Pauli: <b>${Math.round(e.vlera)} cm</b> ${shigjeta}
+        <span class="sub">${e.te_dhena?.stateMnwMhw ?? ""} · ${ora(e.koha)}</span>`;
+    }
+    vizato_elben(k.seri.elba ?? []);
+    for (const cb of document.querySelectorAll("#shtresat input[data-shtresa]:checked")) rifresko_shtresen(cb.dataset.shtresa);
+  }
+  function vizato_elben(seri) {
+    const c = document.getElementById("elba-grafik"), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    c.width = w * dpr; c.height = h * dpr; const g = c.getContext("2d"); g.scale(dpr, dpr);
+    if (seri.length < 2) return;
+    const v = seri.map(s => s[1]), min = Math.min(...v), max = Math.max(...v, min + 1);
+    g.beginPath(); v.forEach((y, k) => { const X = k / (v.length - 1) * w, Y = h - 3 - (y - min) / (max - min) * (h - 6); k ? g.lineTo(X, Y) : g.moveTo(X, Y); });
+    g.strokeStyle = "#4aa3df"; g.lineWidth = 1.3; g.stroke();
+  }
+  rifresko_kontekstin().catch(() => {});
+  setInterval(() => rifresko_kontekstin().catch(() => {}), 5 * 60 * 1000);
+}
 </script>
 </body>
 </html>

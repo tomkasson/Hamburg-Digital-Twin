@@ -7,6 +7,8 @@ API:
   /api/rruget    GeoJSON i rrugëve (me sensorin që i përfaqëson)
   /api/sensoret  GeoJSON i sensorëve të makinave
   /api/seria     ngarkesa e çdo sensori: ?nga=2026-11-26T00:00&deri=2026-11-27T00:00&hapi=15|60
+  /api/qyteti/karikimi | stadtrad | fluksi   GeoJSON, gjendja tani
+  /api/konteksti moti + niveli i Elbës (tani + 48 orë)
 """
 
 import json
@@ -71,6 +73,35 @@ def seria(conn, nga: str | None, deri: str | None, hapi: int) -> dict:
             "vlera": vlera, "ngarkesa": ngarkesa}
 
 
+# --- Faza 6: shtresat e qytetit (gjendja tani) ---------------------------------
+SHTRESAT = {
+    "karikimi": ("qyteti.v_karikimi_tani", "stacioni, operatori, pika, te_lira, ne_perdorim, jashte_pune, koha_fundit"),
+    "stadtrad": ("qyteti.v_stadtrad_tani", "stacioni, emri, bicikleta, bicikleta_transporti, koha_fundit"),
+    "fluksi":   ("qyteti.v_fluksi_tani",   "id, klasa, klasa_rruges, koha_fundit"),
+}
+
+
+def shtresa(conn, emri: str) -> dict:
+    view, fushat = SHTRESAT[emri]
+    return conn.execute(f"""
+        SELECT json_build_object('type', 'FeatureCollection', 'features', coalesce(json_agg(
+            json_build_object('type', 'Feature', 'geometry', ST_AsGeoJSON(geom, 6)::json,
+                              'properties', to_jsonb(t) - 'geom')), '[]'))
+        FROM (SELECT {fushat}, geom FROM {view} WHERE geom IS NOT NULL) t""").fetchone()[0]
+
+
+def konteksti(conn) -> dict:
+    tani = {b: {"emri": e, "koha": k.isoformat(), "vlera": v, "tekst": t, "te_dhena": d}
+            for b, e, k, v, t, d in conn.execute(
+                "SELECT burimi, emri, koha, vlera_num, vlera_tekst, te_dhena FROM qyteti.v_konteksti_tani")}
+    seri = {}
+    for burimi, koha, vlera in conn.execute("""
+            SELECT o.burimi, m.koha, m.vlera_num FROM qyteti.matjet m JOIN qyteti.objektet o ON o.id = m.objekt_id
+            WHERE o.burimi IN ('moti', 'elba') AND m.koha >= now() - interval '48 hours' ORDER BY m.koha"""):
+        seri.setdefault(burimi, []).append([koha.isoformat(), vlera])
+    return {"tani": tani, "seri": seri}
+
+
 class Handler(SimpleHTTPRequestHandler):
     # Windows ndonjëherë i jep .js tipin "text/plain" nga regjistri -> modulet ES nuk ngarkohen
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
@@ -94,6 +125,10 @@ class Handler(SimpleHTTPRequestHandler):
                     q = {k: v[0] for k, v in parse_qs(url.query).items()}
                     hapi = 60 if q.get("hapi") == "60" else 15
                     data = seria(conn, q.get("nga") or None, q.get("deri") or None, hapi)
+                elif url.path.startswith("/api/qyteti/") and url.path.split("/")[-1] in SHTRESAT:
+                    data = shtresa(conn, url.path.split("/")[-1])
+                elif url.path == "/api/konteksti":
+                    data = konteksti(conn)
                 else:
                     return self.send_error(404)
             trupi = json.dumps(data, separators=(",", ":")).encode("utf-8")
