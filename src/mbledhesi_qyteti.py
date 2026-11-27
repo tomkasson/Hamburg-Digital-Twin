@@ -188,6 +188,7 @@ def mblidh_motin(conn, histori: bool) -> int:
             reshjet = w.get("precipitation_60", w.get("precipitation"))
             te_dhena = {"temperatura": w.get("temperature"), "reshjet_mm_ore": reshjet,
                         "era_kmh": w.get("wind_speed_10", w.get("wind_speed")),
+                        "era_drejtimi": w.get("wind_direction_10", w.get("wind_direction")),
                         "retë_%": w.get("cloud_cover"), "ikona": w.get("icon"), "gjendja": w.get("condition")}
             te_reja += matja(cur, oid, dt.datetime.fromisoformat(w["timestamp"]),
                              num=w.get("temperature"), tekst=w.get("icon") or w.get("condition"), te_dhena=te_dhena)

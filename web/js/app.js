@@ -21,7 +21,6 @@ let sensoret = null, K = null;
 // --- të dhënat → pamjet --------------------------------------------------------
 const teDhenat = new TeDhenat((id, fc) => {
   for (const [emri, p] of Object.entries(pamjet)) if (p) p.gati.then(() => { p.vendos(id, fc); dorezuar[emri].add(id); });
-  $("perditesuar").textContent = "Përditësuar " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
   vizato_permbajtjen();
 });
 
@@ -97,6 +96,8 @@ async function kalo(tek) {
   $("harta2d").hidden = tek !== "2d"; $("harta3d").hidden = tek !== "3d";
   pamja = tek;
   document.querySelectorAll("[data-pamja]").forEach(b => b.classList.toggle("aktiv", b.dataset.pamja === tek));
+  $("fluturo").hidden = tek !== "3d";
+  if (tek !== "3d") { $("fluturo").classList.remove("aktiv"); pamjet["3d"]?.fluturo(false); }
   await pamjet[tek].gati;
   pamjet[tek].madhesia();
   pamjet[tek].vendosKameren(kamera);
@@ -107,6 +108,39 @@ async function kalo(tek) {
 }
 document.querySelectorAll("[data-pamja]").forEach(b => b.addEventListener("click", () => kalo(b.dataset.pamja)));
 $("palos").addEventListener("click", () => document.body.classList.toggle("pa-permbajtje"));
+
+// --- pulsi i qytetit: ora live + numrat kryesorë --------------------------------------
+const nr = v => v == null ? "–" : Math.round(v).toLocaleString("de-DE");
+let pulsi_para = {};
+async function rifresko_pulsin() {
+  const p = await merr("/api/permbledhja");
+  const t = p.trafiku ?? {}, gjithsej = Object.values(t).reduce((a, b) => a + b, 0) || 1;
+  const vlerat = {
+    rrjedh: ["🚦", `${nr(100 * (t.fliessend ?? 0) / gjithsej)} %`, "rrjedh"],
+    dendur: ["🟠", nr((t.dicht ?? 0) + (t["zäh"] ?? 0) + (t.stau ?? 0)), "rrugë të ngarkuara"],
+    bllokime: ["🚓", nr(p.bllokime), "bllokime"],
+    ajri: p.ajri_ndotur ? ["🌫️", nr(p.ajri_ndotur), "stacione me smog"] : ["🌿", "ajër i pastër", ""],
+    parkimi: ["🅿️", nr(p.parkimi), "vende të lira"],
+    karikimi: ["⚡", `${nr(p.karikimi?.te_lira)}/${nr(p.karikimi?.gjithsej)}`, "pika të lira"],
+    bicikleta: ["🚲", nr(p.bicikleta), "biçikleta"],
+  };
+  $("pulsi").innerHTML = Object.entries(vlerat).map(([k, [ik, v, t]]) =>
+    `<span class="${pulsi_para[k] !== undefined && pulsi_para[k] !== v ? "ndryshoi" : ""}">${ik} <b>${v}</b> ${t}</span>`).join("");
+  pulsi_para = Object.fromEntries(Object.entries(vlerat).map(([k, [, v]]) => [k, v]));
+  if (p.koha) {
+    const min = Math.max(0, Math.round((Date.now() - Date.parse(p.koha)) / 60000));
+    $("perditesuar").textContent = min < 1 ? "të dhëna tani" : `të dhëna para ${min} min`;
+  }
+}
+setInterval(() => $("ora-live").textContent = new Date().toLocaleTimeString("de-DE"), 1000);
+rifresko_pulsin().catch(console.error);
+setInterval(() => rifresko_pulsin().catch(() => {}), 60 * 1000);
+
+// --- 3D: fluturimi rreth qytetit ------------------------------------------------------
+$("fluturo").addEventListener("click", e => {
+  const po = e.currentTarget.classList.toggle("aktiv");
+  pamjet["3d"]?.fluturo(po);
+});
 
 // --- nisja ----------------------------------------------------------------------------
 vizato_permbajtjen();

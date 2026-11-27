@@ -21,10 +21,27 @@ select, input[type=date], input[type=datetime-local] { background: var(--panel-2
         gap: 14px; padding: 0 14px; background: #0b0f15; border-bottom: 1px solid var(--line); }
 #koka .titulli { display: flex; flex-direction: column; line-height: 1.1; }
 #koka .titulli b { font-size: 16px; letter-spacing: .3px; }
-.pamja { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.pamja { display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
 .pamja button { border: 0; border-radius: 0; padding: 6px 16px; background: transparent; font-weight: 600; }
 .pamja button.aktiv { background: var(--accent); color: #06121c; }
 #palos { padding: 4px 10px; font-size: 16px; }
+
+/* --- pulsi i qytetit + live --------------------------------------------------- */
+#pulsi { flex: 1; min-width: 0; display: flex; gap: 14px; justify-content: center; font-size: 13px; white-space: nowrap; overflow: hidden; }
+#pulsi span { display: inline-flex; gap: 5px; align-items: baseline; color: #c6cfdc; }
+#pulsi b { color: var(--ink); font-variant-numeric: tabular-nums; }
+#pulsi .ndryshoi b { animation: ndezje 1.6s ease-out; }
+@keyframes ndezje { 0% { color: #ffd60a; text-shadow: 0 0 8px #ffd60a; } 100% { color: var(--ink); text-shadow: none; } }
+.live { display: flex; align-items: center; gap: 7px; }
+.live i { width: 9px; height: 9px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 0 rgba(46,204,113,.7);
+          animation: rrahje 2s infinite; }
+@keyframes rrahje { 0% { box-shadow: 0 0 0 0 rgba(46,204,113,.7); } 70% { box-shadow: 0 0 0 9px rgba(46,204,113,0); }
+                    100% { box-shadow: 0 0 0 0 rgba(46,204,113,0); } }
+.live b { font-variant-numeric: tabular-nums; font-size: 13px; }
+#fluturo.aktiv { background: var(--accent); color: #06121c; }
+@media (prefers-reduced-motion: reduce) { .live i, #pulsi .ndryshoi b { animation: none; } }
+@media (max-width: 1750px) { #pulsi span:nth-child(n+6) { display: none; } }
+@media (max-width: 1350px) { #pulsi span:nth-child(n+5) { display: none; } }
 
 /* --- harta ----------------------------------------------------------------- */
 main { position: fixed; inset: var(--koka) 0 0 0; }

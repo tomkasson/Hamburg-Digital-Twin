@@ -9,7 +9,7 @@ dhe shfaqen në **QGIS** (dhe më vonë në web/3D).
 Realiteti (sensorët në rrugë)
    │  SensorThings API  (iot.hamburg.de)
    ▼
-src/mbledhesi.py  ── çdo 15 min (Task Scheduler)
+src/mbledhesi.py  ── çdo 5 min (Task Scheduler)
    │
    ▼
 PostGIS: databaza hamburg_twin, skema trafiku
@@ -30,7 +30,7 @@ QGIS (Temporal Controller) · Web (Faza 4) · 3D (Faza 5)
 | `src/db.py` | Gjithë puna me PostGIS |
 | `src/ngre_databazen.py` | Krijon databazën dhe skemën (një herë) |
 | `src/ngarko_historine.py` | Ngarkon historinë e sensorëve aktivë |
-| `src/mbledhesi.py` | Mbledhja e rregullt çdo 15 min |
+| `src/mbledhesi.py` | Mbledhja e rregullt çdo 5 min |
 | `src/mbledhesi_qyteti.py` | Burimet e tjera të qytetit (niset nga mbledhesi.py) → skema `qyteti` |
 | `src/analiza.py` | Raporti HTML (profili, pikët, cilësia) → `raporte/` |
 | `src/ngarko_rruget.py` | Rrugët nga OSM (Overpass) + map-matching me sensorët |
@@ -41,6 +41,8 @@ QGIS (Temporal Controller) · Web (Faza 4) · 3D (Faza 5)
 | `web/js/shtresat.js` | Regjistri i shtresave: grupet, ngjyrat, legjenda, popup-et |
 | `web/js/te-dhenat.js` | Merr shtresat nga API-ja dhe i rifreskon çdo 5 min |
 | `web/js/harta2d.js` · `harta3d.js` | Pamja 2D (MapLibre) dhe 3D (CesiumJS + LoD2), me të njëjtën ndërfaqe |
+| `web/js/ikonat.js` | Piktogramet e shtresave (canvas): P, rrufe, biçikletë, trekëndësh, kon |
+| `web/js/ajri.js` | Cilësia e ajrit si sipërfaqe (interpolim IDW mes stacioneve) |
 | `web/js/kushtet.js` | Kartat: moti (DWD, parashikim, paralajmërime) dhe Elba (matës + kurba e baticës) |
 | `web/js/kontrolli.js` | Shiriti i kohës për numëruesit (periudha, hapi, film, Live) |
 | `scripts/setup.ps1` | Konfigurimi i parë, gjithçka me një komandë |

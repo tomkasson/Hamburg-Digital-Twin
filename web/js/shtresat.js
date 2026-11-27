@@ -12,8 +12,12 @@ export const KLASAT_E_TRAFIKUT = {
   fliessend: ["#2ecc71", "rrjedh"], dicht: ["#f1c40f", "e dendur"],
   "zäh": ["#e67e22", "e ngadaltë"], stau: ["#e74c3c", "bllokim"]
 };
-const AJRI = ["#1a9850", "#91cf60", "#d9ef8b", "#fee08b", "#fc8d59", "#d73027"];
+// shkalla e Agjencisë Evropiane të Mjedisit (EEA AQI), e lexueshme mbi hartë të errët
+const AJRI = ["#50f0e6", "#50ccaa", "#f0e641", "#ff5050", "#960032", "#7d2181"];
 const AJRI_TEKST = ["shumë mirë", "mirë", "e kënaqshme", "mjaftueshëm", "keq", "shumë keq"];
+// ajri i pastër (indeksi 1–3) nuk vizatohet fare; ku ndotet (4–6) del tym, gjithnjë e më i errët
+const TYMI = { 4: "#cfc9c2", 5: "#a39788", 6: "#76695d" };
+const I_NDOTUR = 4;
 const POLICIA = { STAU: ["#e74c3c", "Bllokim"], SPERRUNG: ["#c0392b", "Mbyllje"], BAUSTELLE: ["#e67e22", "Kantier"],
                   WARTUNG: ["#f39c12", "Mirëmbajtje"], UNFALL: ["#ff006e", "Aksident"] };
 const GJERESIA_RRUGES = { Autobahn: 3.2, "Hauptverkehrsstraße": 2.6, "Verbindungsstraße": 2, "Anliegerstraße": 1.1 };
@@ -39,8 +43,8 @@ export const GRUPET = [
       legjenda: [["#1abc9c", "ka biçikleta"], ["#e74c3c", "bosh"]] },
   ]},
   { emri: "Mjedisi", shtresat: [
-    { id: "ajri", ikona: "🌫️", emri: "Cilësia e ajrit", info: "HaLm · indeksi 1–6", lloji: "pika",
-      legjenda: AJRI.map((c, i) => [c, `${i + 1} ${AJRI_TEKST[i]}`]).filter((_, i) => i % 2 === 0) },
+    { id: "ajri", ikona: "🌫️", emri: "Ajri i ndotur", info: "tym vetëm ku ajri ndotet · HaLm", lloji: "pika",
+      legjenda: [[TYMI[4], "tym i lehtë · mjaftueshëm"], [TYMI[5], "tym · keq"], [TYMI[6], "tym i dendur · shumë keq"]] },
     { id: "radari", ikona: "🌧️", emri: "Radari i reshjeve", info: "DWD · çdo 5 min", lloji: "raster" },
   ]},
   { emri: "3D", vetem3d: true, shtresat: [
@@ -48,6 +52,16 @@ export const GRUPET = [
     { id: "ngjyrat_lod2", ikona: "🎨", emri: "Ngjyrat origjinale", info: "çati të kuqe, mure gri", lloji: "3d" },
   ]},
 ];
+/** si vizatohet çdo shtresë me pika: forma e distinktivit + piktogrami */
+export const SIMBOLET = {
+  parkimi:   { forma: "katror", simboli: "P", klaster: "#2c6fbb" },
+  karikimi:  { forma: "rreth", simboli: "rrufe", klaster: "#3a7d44" },
+  stadtrad:  { forma: "rreth", simboli: "bicikleta", klaster: "#178f7a" },
+  policia:   { forma: "trekendesh", simboli: "pikecuditje", klaster: "#c0392b" },
+  kantieret: { forma: "katror", simboli: "koni", klaster: "#d9822b" },
+};
+export const ME_KLASTER = Object.keys(SIMBOLET);
+
 export const SHTRESAT = Object.fromEntries(GRUPET.flatMap(g => g.shtresat.map(s => [s.id, { ...s, grupi: g.emri }])));
 export const ME_TE_DHENA = ["trafiku", "policia", "kantieret", "parkimi", "karikimi", "stadtrad", "ajri"];
 
@@ -74,9 +88,14 @@ export function stilo(id, fc) {
       ngjyra = (p.bicikleta ?? 0) > 0 ? "#1abc9c" : "#e74c3c";
       madhesia = 3 + Math.min(Math.sqrt(p.bicikleta ?? 0) * 1.6, 8);
     } else if (id === "ajri") {
-      ngjyra = AJRI[(p.indeksi ?? 1) - 1] ?? "#7f8c8d"; madhesia = 9;
+      ngjyra = TYMI[Math.min(p.indeksi ?? 0, 6)] ?? null; madhesia = 0;      // null = ajër i pastër, s'vizatohet
     }
-    Object.assign(p, { _ngjyra: ngjyra, _madhesia: madhesia, _gjeresia: gjeresia });
+    let etiketa = "";
+    if (id === "parkimi" && p.te_lira != null) etiketa = String(p.te_lira);
+    if (id === "karikimi") etiketa = `${p.te_lira}/${p.pika}`;
+    if (id === "stadtrad") etiketa = String(p.bicikleta ?? 0);
+    Object.assign(p, { _ngjyra: ngjyra, _madhesia: madhesia, _gjeresia: gjeresia, _etiketa: etiketa,
+                       _ikona: `${id}|${ngjyra}` });
   }
   return fc;
 }
@@ -102,6 +121,14 @@ export function pershkrimi(id, p) {
   };
   return t[id]?.() ?? "";
 }
+
+/** ngjyra e tymit për një indeks të interpoluar (4–6) */
+export function ngjyra_tymit(v) {
+  const n = Math.max(4, Math.min(v, 6)), k = Math.min(Math.floor(n), 5), t = n - k;
+  const h = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), a = h(TYMI[k]), b = h(TYMI[k + 1]);
+  return a.map((x, i) => Math.round(x + (b[i] - x) * t));
+}
+export { AJRI, AJRI_TEKST, TYMI, I_NDOTUR };
 
 export const RADARI_WMS = {
   url: "https://maps.dwd.de/geoserver/dwd/wms",

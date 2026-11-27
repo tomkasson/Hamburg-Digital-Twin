@@ -8,6 +8,7 @@ API:
   /api/sensoret  GeoJSON i sensorëve të makinave
   /api/seria     ngarkesa e çdo sensori: ?nga=2026-11-26T00:00&deri=2026-11-27T00:00&hapi=15|60
   /api/shtresa/<emri>  GeoJSON, gjendja tani: trafiku · parkimi · karikimi · stadtrad · ajri · policia · kantieret
+  /api/permbledhja  pulsi i qytetit (numrat kryesorë, për kokën e aplikacionit)
   /api/moti      moti tani + parashikimi 24 orë + paralajmërimet DWD + 24 orë histori
   /api/elba      niveli i Elbës tani + vlerat karakteristike + 36 orë histori
 """
@@ -111,6 +112,23 @@ def objekti_konteksti(conn, burimi: str, ore: int) -> dict | None:
             "tekst": tekst, "te_dhena": te_dhena, "seria": seria}
 
 
+def permbledhja(conn) -> dict:
+    """Pulsi i qytetit: disa numra që ndryshojnë gjatë gjithë kohës."""
+    return conn.execute("""
+        SELECT json_build_object(
+          'trafiku',   (SELECT json_object_agg(klasa, n) FROM (SELECT klasa, count(*) n FROM qyteti.v_trafiku_tani GROUP BY 1) t),
+          'policia',   (SELECT count(*) FROM qyteti.v_policia_tani),
+          'bllokime',  (SELECT count(*) FROM qyteti.v_policia_tani WHERE statusi IN ('STAU', 'SPERRUNG', 'UNFALL')),
+          'kantieret', (SELECT count(*) FROM qyteti.v_kantieret_tani),
+          'parkimi',   (SELECT sum(te_lira) FROM qyteti.v_parkimi_tani),
+          'karikimi',  (SELECT json_build_object('te_lira', sum(te_lira), 'gjithsej', sum(pika)) FROM qyteti.v_karikimi_tani),
+          'bicikleta', (SELECT sum(bicikleta) FROM qyteti.v_stadtrad_tani),
+          'ajri',      (SELECT round(avg(indeksi), 1) FROM qyteti.v_ajri_tani),
+          'ajri_ndotur', (SELECT count(*) FROM qyteti.v_ajri_tani WHERE indeksi >= 4),
+          'koha',      greatest((SELECT max(koha) FROM trafiku.mbledhjet), (SELECT max(koha_fundit) FROM qyteti.objektet))
+        )""").fetchone()[0]
+
+
 class Handler(SimpleHTTPRequestHandler):
     # Windows ndonjëherë i jep .js tipin "text/plain" nga regjistri -> modulet ES nuk ngarkohen
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
@@ -136,6 +154,8 @@ class Handler(SimpleHTTPRequestHandler):
                     data = seria(conn, q.get("nga") or None, q.get("deri") or None, hapi)
                 elif url.path.startswith("/api/shtresa/") and url.path.split("/")[-1] in SHTRESAT:
                     data = shtresa(conn, url.path.split("/")[-1])
+                elif url.path == "/api/permbledhja":
+                    data = permbledhja(conn)
                 elif url.path == "/api/moti":
                     data = objekti_konteksti(conn, "moti", 24)
                 elif url.path == "/api/elba":

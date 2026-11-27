@@ -9,13 +9,13 @@ export async function merr(url) {
   return r.json();
 }
 
-/** Ruan GeoJSON-in e çdo shtrese aktive dhe njofton kur ndryshon. */
+/** Ruan GeoJSON-in e shtresave të hapura dhe i rifreskon çdo minutë. */
 export class TeDhenat {
   constructor(neNdryshim) {
     this.cache = {};
     this.neNdryshim = neNdryshim;       // (id, geojson) => void
     this.koha = null;
-    setInterval(() => this.rifresko(), 5 * 60 * 1000);
+    setInterval(() => this.rifresko(), 60 * 1000);        // binjaku rifreskohet çdo minutë
   }
   async merr(id) {
     if (!this.cache[id]) await this.ngarko(id);

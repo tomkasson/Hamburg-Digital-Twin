@@ -101,5 +101,5 @@ export async function nis_kushtet(elMoti, elElba) {
     if (e.value) elElba.innerHTML = karta_elbes(e.value);
   }
   await rifresko();
-  setInterval(rifresko, 5 * 60 * 1000);
+  setInterval(rifresko, 60 * 1000);
 }
