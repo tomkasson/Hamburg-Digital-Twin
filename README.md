@@ -66,7 +66,7 @@ database `hamburg_twin`, user `postgres`. Pastaj tërhiq `trafiku.v_matjet`
 
 - [x] Faza 0: prototipi (GeoPackage, film në QGIS)
 - [x] Faza 1: mbledhësi + PostGIS
-- [ ] Faza 2: QGIS mbi PostGIS (Temporal)
+- [x] Faza 2: QGIS mbi PostGIS (heatmap + Temporal, gjendja tani)
 - [ ] Faza 3: analiza (profili orar, sensorët me defekt)
 - [ ] Faza 4: harta web, rrugët me ngjyra sipas trafikut
 - [ ] Faza 5: qyteti 3D (CityGML LoD2 → 3D Tiles, CesiumJS)
