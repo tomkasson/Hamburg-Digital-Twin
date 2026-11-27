@@ -31,6 +31,10 @@ QGIS (Temporal Controller) · Web (Faza 4) · 3D (Faza 5)
 | `src/ngre_databazen.py` | Krijon databazën dhe skemën (një herë) |
 | `src/ngarko_historine.py` | Ngarkon historinë e sensorëve aktivë |
 | `src/mbledhesi.py` | Mbledhja e rregullt çdo 15 min |
+| `src/analiza.py` | Raporti HTML (profili, pikët, cilësia) → `raporte/` |
+| `src/ngarko_rruget.py` | Rrugët nga OSM (Overpass) + map-matching me sensorët |
+| `src/server.py` | Serveri i hartës web (API nga PostGIS) |
+| `web/index.html` | Harta web: rrugët me ngjyra, film 7-ditor, Live |
 | `scripts/setup.ps1` | Konfigurimi i parë, gjithçka me një komandë |
 | `scripts/regjistro_detyren.ps1` | Regjistron mbledhësin në Task Scheduler |
 | `qgis/` | Projektet QGIS |
@@ -52,7 +56,13 @@ QGIS (Temporal Controller) · Web (Faza 4) · 3D (Faza 5)
 cd $HOME\Hamburg-Twin
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1            # një herë
 powershell -ExecutionPolicy Bypass -File scripts\regjistro_detyren.ps1 # mbledhja automatike
+.venv\Scripts\python src\analiza.py        # raporti → raporte\raporti_fundit.html
+.venv\Scripts\python src\ngarko_rruget.py  # rrugët OSM (një herë, ose kur shtohen sensorë)
+.venv\Scripts\python src\server.py         # harta → http://localhost:8000
 ```
+
+**Ngarkesa** = automjete tani ÷ percentili 95 i asaj pike. Sensorët numërojnë automjete,
+nuk matin shpejtësi: ngjyra tregon sa e ngarkuar është rruga, jo bllokimin.
 
 Kërkesat: Python 3.11+, PostgreSQL 18 me PostGIS (Stack Builder).
 
@@ -67,8 +77,8 @@ database `hamburg_twin`, user `postgres`. Pastaj tërhiq `trafiku.v_matjet`
 - [x] Faza 0: prototipi (GeoPackage, film në QGIS)
 - [x] Faza 1: mbledhësi + PostGIS
 - [x] Faza 2: QGIS mbi PostGIS (heatmap + Temporal, gjendja tani)
-- [ ] Faza 3: analiza (profili orar, sensorët me defekt)
-- [ ] Faza 4: harta web, rrugët me ngjyra sipas trafikut
+- [x] Faza 3: analiza (profili javor, pikët, cilësia) + raporti HTML
+- [x] Faza 4: harta web, rrugët me ngjyra sipas trafikut (MapLibre)
 - [ ] Faza 5: qyteti 3D (CityGML LoD2 → 3D Tiles, CesiumJS)
 - [ ] Faza 6: paralajmërime (cikli në dy drejtime)
 

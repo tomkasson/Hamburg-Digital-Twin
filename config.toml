@@ -23,3 +23,14 @@ port = 5432
 emri = "hamburg_twin"
 perdoruesi = "postgres"
 # fjalëkalimi: te .env si PGPASSWORD
+
+[rruget]
+overpass_url = "https://overpass-api.de/api/interpreter"
+llojet = ["motorway", "trunk", "primary", "secondary"]   # rrugët kryesore
+buffer_grade = 0.01     # sa më gjerë se sensorët (≈ 1 km)
+kapja_m = 40            # sensori duhet të jetë brenda kaq metrave nga rruga e vet
+rrezja_m = 1200         # deri ku "shtrihet" një sensor përgjatë së njëjtës rrugë
+
+[server]
+port = 8000
+dite = 7                # sa ditë histori i jep hartës web

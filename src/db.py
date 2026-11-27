@@ -12,7 +12,7 @@ def lidhu(databaza: str | None = None) -> psycopg.Connection:
 
 
 def ngre_skemen(conn: psycopg.Connection) -> None:
-    for sql in ("schema.sql", "analiza.sql"):            # renditja ka rëndësi
+    for sql in ("schema.sql", "analiza.sql", "rruget.sql"):            # renditja ka rëndësi
         conn.execute((RRENJA / "db" / sql).read_text(encoding="utf-8"))
     conn.commit()
 
