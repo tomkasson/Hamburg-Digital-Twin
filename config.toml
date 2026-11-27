@@ -57,10 +57,57 @@ kodi = "stadtrad_cargo"
 layer = "E-Lastenraeder"
 tipi = "numer"
 
-[[qyteti.sta]]                  # 🚦 fluksi i trafikut (parashikim LSBG, 10 min)
-kodi = "fluksi"
-layer = "Verkehrsfluss - 10 min"
-tipi = "tekst"
+# --- OGC API Features (api.hamburg.de) -------------------------------------
+# celesi: fusha që identifikon objektin (pa të: id e feature-it)
+# vlera:  fusha e vlerës · koha: fusha(t) e kohës (pa të: koha e mbledhjes)
+# lloji:  "numer" | "tekst" | "njoftim" (lista që ndryshon: mbahen vetëm aktivët)
+# ndryshime = true: ruaj matje vetëm kur vlera ndryshon (p.sh. 24 000 segmente rrugësh)
+
+[[qyteti.oaf]]                  # 🚦 gjendja reale e trafikut (Verkehrslage, ~24 000 segmente)
+kodi = "trafiku"
+dataset = "verkehrslage"
+collection = "verkehrslage"
+vlera = "zustandsklasse"
+koha = ["zeitstempel"]
+lloji = "tekst"
+ndryshime = true
+
+[[qyteti.oaf]]                  # 🅿️ parkingjet
+kodi = "parkimi"
+dataset = "parkhaeuser"
+collection = "parkhaeuser"
+vlera = "frei"
+lloji = "numer"
+
+[[qyteti.oaf]]                  # 🅿️ Park + Ride
+kodi = "parkimi_pr"
+dataset = "p_und_r"
+collection = "p_und_r"
+vlera = "stellplaetze_frei"
+koha = ["aktualitaet_belegungsdaten"]
+lloji = "numer"
+
+[[qyteti.oaf]]                  # 🌫 cilësia e ajrit (Hamburger Luftmessnetz)
+kodi = "ajri"
+dataset = "luftmessnetz"
+collection = "luftmessnetz_messwerte"
+celesi = "stationskuerzel"
+vlera = "LQI"
+koha = ["datum", "messzeit"]
+lloji = "numer"
+
+[[qyteti.oaf]]                  # 🚓 njoftimet e Policisë (bllokime, mbyllje, kantiere)
+kodi = "policia"
+dataset = "verkehrsinformation"
+collection = "hauptmeldungen_aktuell"
+celesi = "id"
+lloji = "njoftim"
+
+[[qyteti.oaf]]                  # 🚧 kantieret
+kodi = "kantieret"
+dataset = "baustellen"
+collection = "baustelle"
+lloji = "njoftim"
 
 [qyteti.moti]                   # 🌡 DWD përmes Bright Sky (pa API key)
 url = "https://api.brightsky.dev"

@@ -35,9 +35,14 @@ QGIS (Temporal Controller) · Web (Faza 4) · 3D (Faza 5)
 | `src/analiza.py` | Raporti HTML (profili, pikët, cilësia) → `raporte/` |
 | `src/ngarko_rruget.py` | Rrugët nga OSM (Overpass) + map-matching me sensorët |
 | `src/server.py` | Serveri i hartës web (API nga PostGIS) |
-| `web/index.html` | Harta 2D: rrugët me ngjyra, periudha, film, Live, 3D i shpejtë |
-| `web/3d.html` | Qyteti 3D: ndërtesat LoD2 (basemap.de) + rrugët + kolonat e trafikut |
-| `web/js/kontrolli.js` | Kontrollet e kohës, të përbashkëta për 2D dhe 3D |
+| `src/oaf.py` | Klienti për OGC API Features (api.hamburg.de) |
+| `web/index.html` | **Aplikacioni**: një faqe, pamja 2D/3D, paneli i përmbajtjes, kartat, shiriti i kohës |
+| `web/js/app.js` | Lidh gjithçka: shtresat aktive, kalimi 2D ↔ 3D, numëruesit |
+| `web/js/shtresat.js` | Regjistri i shtresave: grupet, ngjyrat, legjenda, popup-et |
+| `web/js/te-dhenat.js` | Merr shtresat nga API-ja dhe i rifreskon çdo 5 min |
+| `web/js/harta2d.js` · `harta3d.js` | Pamja 2D (MapLibre) dhe 3D (CesiumJS + LoD2), me të njëjtën ndërfaqe |
+| `web/js/kushtet.js` | Kartat: moti (DWD, parashikim, paralajmërime) dhe Elba (matës + kurba e baticës) |
+| `web/js/kontrolli.js` | Shiriti i kohës për numëruesit (periudha, hapi, film, Live) |
 | `scripts/setup.ps1` | Konfigurimi i parë, gjithçka me një komandë |
 | `scripts/regjistro_detyren.ps1` | Regjistron mbledhësin në Task Scheduler |
 | `qgis/` | Projektet QGIS |
@@ -53,8 +58,9 @@ QGIS (Temporal Controller) · Web (Faza 4) · 3D (Faza 5)
 - **v_gjendja_tani**: matja më e fundit e çdo sensori
 - **v_profili_orar**: mesatarja sipas orës së ditës
 
-Skema `qyteti` (Faza 6): **objektet** (stacione, pika karikimi, segmente) + **matjet** (numër, tekst ose JSON),
-me views `v_karikimi_tani`, `v_stadtrad_tani`, `v_fluksi_tani`, `v_konteksti_tani`.
+Skema `qyteti` (Faza 6): **objektet** (stacione, segmente, njoftime; `aktiv` = ende në burim) + **matjet**
+(numër, tekst ose JSON). Gjendja e trafikut ruhet vetëm kur ndryshon. Views: `v_trafiku_tani`, `v_parkimi_tani`,
+`v_karikimi_tani`, `v_stadtrad_tani`, `v_ajri_tani`, `v_policia_tani`, `v_kantieret_tani`, `v_konteksti_tani`.
 
 ## Nisja
 
@@ -87,9 +93,12 @@ database `hamburg_twin`, user `postgres`. Pastaj tërhiq `trafiku.v_matjet`
 - [x] Faza 4: harta web, rrugët me ngjyra sipas trafikut (MapLibre)
 - [x] Faza 5a: 3D në hartën web (ndërtesat OSM + kolonat e trafikut)
 - [x] Faza 5b: qyteti 3D me ndërtesat zyrtare LoD2 (basemap.de 3D Tiles, CesiumJS) → `web/3d.html`
-- [x] Faza 6: më shumë burime: ⚡ karikimi elektrik, 🚲 StadtRAD, 🚦 fluksi (parashikim LSBG), 🌡 moti (DWD/Bright Sky), 🌊 Elba (PEGELONLINE)
+- [x] Faza 6: më shumë burime + aplikacion i unifikuar 2D/3D:
+  🚦 gjendja reale e trafikut (Verkehrslage, ~24 000 segmente) · 🚓 njoftimet e Policisë · 🚧 kantieret ·
+  🅿️ parkingjet & P+R · ⚡ karikimi · 🚲 StadtRAD · 🌫 cilësia e ajrit (HaLm) · 🌧 radari (DWD) ·
+  🌡 moti me parashikim e paralajmërime · 🌊 Elba me vlerat e baticës
 - [ ] Faza 7: paralajmërime (cikli në dy drejtime)
 
-Burimet: Freie und Hansestadt Hamburg, Urban Data Platform (iot.hamburg.de) · DWD përmes Bright Sky ·
+Burimet: Freie und Hansestadt Hamburg, Urban Data Platform (iot.hamburg.de, api.hamburg.de) · DWD (Bright Sky, radari WMS) ·
 WSV PEGELONLINE · © OpenStreetMap contributors ·
 ndërtesat 3D © basemap.de / BKG, GeoBasis-DE.

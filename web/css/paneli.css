@@ -1,35 +1,101 @@
-/* Hamburg-Twin · stili i përbashkët i paneleve (2D dhe 3D) */
-:root { --panel: rgba(16, 20, 28, .86); --ink: #e8ecf2; --mute: #8b95a7; --line: #2a3140; }
-html, body { margin: 0; height: 100%; background: #0d1117; }
-body { font: 14px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+/* =============================================================================
+   Hamburg-Twin · stili i aplikacionit
+   ============================================================================= */
+:root {
+  --bg: #0d1117; --panel: rgba(17, 22, 31, .92); --panel-2: #1a212d; --ink: #e8ecf2; --mute: #8b95a7;
+  --line: #262e3c; --accent: #4aa3df; --koka: 48px; --majtas: 290px; --djathtas: 300px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+             font: 14px/1.45 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
 [hidden] { display: none !important; }
-
-.panel { position: absolute; z-index: 2; background: var(--panel); backdrop-filter: blur(6px);
-         border: 1px solid var(--line); border-radius: 14px; }
-#info { top: 16px; left: 16px; width: 340px; padding: 16px 18px; }
-h1 { font-size: 17px; margin: 0 0 2px; letter-spacing: .2px; }
 .sub { color: var(--mute); font-size: 12px; }
-#ora { font-size: 30px; font-weight: 600; margin: 12px 0 0; font-variant-numeric: tabular-nums; }
-#dita { color: var(--mute); }
-#qyteti { width: 100%; height: 56px; margin-top: 10px; display: block; }
-.rresht { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+button, select, input { font: inherit; color: var(--ink); }
+button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+button:hover { background: #253043; }
+select, input[type=date], input[type=datetime-local] { background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: 8px; padding: 4px 6px; color-scheme: dark; }
 
-button, a.buton { background: #1f2633; color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
-                  padding: 6px 12px; font: inherit; cursor: pointer; text-decoration: none; }
-button:hover, a.buton:hover { background: #2a3344; }
+/* --- koka ------------------------------------------------------------------ */
+#koka { position: fixed; inset: 0 0 auto 0; height: var(--koka); z-index: 10; display: flex; align-items: center;
+        gap: 14px; padding: 0 14px; background: #0b0f15; border-bottom: 1px solid var(--line); }
+#koka .titulli { display: flex; flex-direction: column; line-height: 1.1; }
+#koka .titulli b { font-size: 16px; letter-spacing: .3px; }
+.pamja { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.pamja button { border: 0; border-radius: 0; padding: 6px 16px; background: transparent; font-weight: 600; }
+.pamja button.aktiv { background: var(--accent); color: #06121c; }
+#palos { padding: 4px 10px; font-size: 16px; }
+
+/* --- harta ----------------------------------------------------------------- */
+main { position: fixed; inset: var(--koka) 0 0 0; }
+.harta { position: absolute; inset: 0; }
+#ngarkimi { position: absolute; inset: 0; display: grid; place-items: center; z-index: 20; color: var(--mute); background: var(--bg); }
+.panel { position: absolute; z-index: 5; background: var(--panel); backdrop-filter: blur(8px);
+         border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+
+/* --- përmbajtja (majtas) --------------------------------------------------- */
+#permbajtja { top: 12px; left: 12px; bottom: 12px; width: var(--majtas); padding: 12px 10px; overflow-y: auto; }
+body.pa-permbajtje #permbajtja { display: none; }
+#permbajtja h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--mute); margin: 2px 6px 8px; }
+.grup { margin-bottom: 10px; }
+.grup h3 { font-size: 12px; font-weight: 600; color: #c6cfdc; margin: 10px 6px 4px; }
+.grup.joaktiv { opacity: .45; }
+.shtresa { display: flex; gap: 8px; align-items: center; padding: 6px; border-radius: 8px; cursor: pointer; }
+.shtresa:hover { background: rgba(255,255,255,.04); }
+.shtresa.on { background: rgba(74,163,223,.08); }
+.shtresa input { accent-color: var(--accent); margin: 0; }
+.shtresa .ikona { width: 22px; text-align: center; }
+.shtresa .emri { display: flex; flex-direction: column; line-height: 1.2; }
+.shtresa small { color: var(--mute); font-size: 11px; }
+.legjenda { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 2px 8px 8px 38px; font-size: 11px; color: var(--mute); }
+.legjenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+
+/* --- kushtet (djathtas) ---------------------------------------------------- */
+#kushtet { position: absolute; top: 12px; right: 56px; width: var(--djathtas); z-index: 5;
+           display: flex; flex-direction: column; gap: 10px; max-height: calc(100% - 24px); overflow-y: auto; }
+.karta { position: static; padding: 12px 14px; }
+.karta-koka { display: flex; justify-content: space-between; font-size: 12px; text-transform: uppercase;
+              letter-spacing: .8px; color: var(--mute); margin-bottom: 6px; }
+.burimi { font-size: 10px; color: #5f6878; margin-top: 8px; text-align: right; }
+.moti-tani { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+.moti-ikona { font-size: 40px; line-height: 1; }
+.moti-temp { font-size: 34px; font-weight: 600; line-height: 1; }
+.moti-detaje { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #c6cfdc; text-align: right; }
+.parashikimi { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; margin-top: 10px;
+               border-top: 1px solid var(--line); padding-top: 8px; }
+.ora-p { display: flex; flex-direction: column; align-items: center; font-size: 12px; }
+.ora-p .ik { font-size: 16px; }
+.alarm { margin-top: 8px; border-left: 3px solid var(--c); background: rgba(255,255,255,.04); border-radius: 6px; padding: 6px 8px; }
+.alarm summary { cursor: pointer; font-weight: 600; }
+.alarm p { margin: 6px 0 0; font-size: 12px; color: #c6cfdc; }
+.elba-tani { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: center; }
+.matesi { width: 96px; height: 150px; }
+.matesi .sv { fill: var(--mute); font-size: 9px; }
+.elba-vlera { font-size: 30px; font-weight: 600; line-height: 1; }
+.elba-vlera small { font-size: 14px; }
+.kurba { width: 100%; height: 64px; display: block; margin-top: 8px; }
+.kurba-etiketa { display: flex; justify-content: space-between; }
+
+/* --- shiriti i kohës (poshtë) ---------------------------------------------- */
+#koha { left: calc(var(--majtas) + 24px); right: calc(var(--djathtas) + 68px); bottom: 12px; padding: 8px 12px;
+        display: grid; grid-template-columns: auto auto 1fr; grid-template-rows: auto auto; gap: 6px 14px; align-items: center; }
+body.pa-permbajtje #koha { left: 12px; }
+.koha-butonat { display: flex; gap: 6px; }
+.koha-ora #ora { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.koha-rreshqitesi { position: relative; }
+#qyteti { width: 100%; height: 34px; display: block; }
+#rreshqitesi { width: 100%; accent-color: #f77f00; margin: 0; }
+.koha-periudha { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 #live.aktiv { background: #d62828; border-color: #d62828; }
-button.aktiv-blu { background: #2c7bb6; border-color: #2c7bb6; }
 
-select { background: #1f2633; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
-input[type=date], input[type=datetime-local] { background: #1f2633; color: var(--ink); border: 1px solid var(--line);
-       border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 12px; color-scheme: dark; min-width: 0; flex: 1; }
-#rreshqitesi { width: 100%; accent-color: #f77f00; margin-top: 10px; }
+/* --- popup ----------------------------------------------------------------- */
+.maplibregl-popup-content, .popup3d { background: #161b24; color: var(--ink); border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px 12px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.maplibregl-popup-tip { border-top-color: #161b24 !important; border-bottom-color: #161b24 !important; }
+.maplibregl-popup-close-button { color: var(--mute); font-size: 16px; padding: 0 6px; }
+.popup3d { position: absolute; z-index: 6; max-width: 320px; }
+.popup3d .mbyll { position: absolute; top: 2px; right: 4px; border: 0; background: none; padding: 0 4px; color: var(--mute); }
+.maplibregl-ctrl-top-right { top: 0; }
+.cesium-viewer-bottom { left: auto !important; right: 8px; }
 
-#legjenda { bottom: 28px; left: 16px; padding: 10px 14px; width: 340px; box-sizing: border-box; }
-.shkalla { height: 10px; border-radius: 5px; margin: 6px 0 3px;
-           background: linear-gradient(90deg, #2c7bb6, #00a6ca 30%, #ffd60a 55%, #f77f00 75%, #d62828 90%, #ff006e); }
-.etiketat { display: flex; justify-content: space-between; color: var(--mute); font-size: 11px; }
-
-#ngarkimi { position: absolute; inset: 0; display: grid; place-items: center; z-index: 3; color: var(--mute); }
-.tooltip { position: absolute; z-index: 4; pointer-events: none; background: #161b24; border: 1px solid var(--line);
-           border-radius: 10px; padding: 8px 10px; font-size: 13px; transform: translate(12px, -50%); }
+@media (max-width: 1100px) { #kushtet { display: none; } #koha { right: 12px; } }

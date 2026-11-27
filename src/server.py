@@ -7,8 +7,9 @@ API:
   /api/rruget    GeoJSON i rrugëve (me sensorin që i përfaqëson)
   /api/sensoret  GeoJSON i sensorëve të makinave
   /api/seria     ngarkesa e çdo sensori: ?nga=2026-11-26T00:00&deri=2026-11-27T00:00&hapi=15|60
-  /api/qyteti/karikimi | stadtrad | fluksi   GeoJSON, gjendja tani
-  /api/konteksti moti + niveli i Elbës (tani + 48 orë)
+  /api/shtresa/<emri>  GeoJSON, gjendja tani: trafiku · parkimi · karikimi · stadtrad · ajri · policia · kantieret
+  /api/moti      moti tani + parashikimi 24 orë + paralajmërimet DWD + 24 orë histori
+  /api/elba      niveli i Elbës tani + vlerat karakteristike + 36 orë histori
 """
 
 import json
@@ -74,32 +75,40 @@ def seria(conn, nga: str | None, deri: str | None, hapi: int) -> dict:
 
 
 # --- Faza 6: shtresat e qytetit (gjendja tani) ---------------------------------
+#   emri: (view, fushat, thjeshtimi i gjeometrisë në gradë)
 SHTRESAT = {
-    "karikimi": ("qyteti.v_karikimi_tani", "stacioni, operatori, pika, te_lira, ne_perdorim, jashte_pune, koha_fundit"),
-    "stadtrad": ("qyteti.v_stadtrad_tani", "stacioni, emri, bicikleta, bicikleta_transporti, koha_fundit"),
-    "fluksi":   ("qyteti.v_fluksi_tani",   "id, klasa, klasa_rruges, koha_fundit"),
+    "trafiku":   ("qyteti.v_trafiku_tani",   "klasa, klasa_rruges, koha_fundit", 0.00002),
+    "parkimi":   ("qyteti.v_parkimi_tani",   "emri, lloji, te_lira, gjithsej, linja, koha_fundit", 0),
+    "karikimi":  ("qyteti.v_karikimi_tani",  "stacioni, operatori, pika, te_lira, ne_perdorim, jashte_pune, koha_fundit", 0),
+    "stadtrad":  ("qyteti.v_stadtrad_tani",  "stacioni, emri, bicikleta, bicikleta_transporti, koha_fundit", 0),
+    "ajri":      ("qyteti.v_ajri_tani",      "emri, lloji, indeksi, no2, pm10, so2, koha_fundit", 0),
+    "policia":   ("qyteti.v_policia_tani",   "statusi, pershkrimi, lloji, nga, deri", 0),
+    "kantieret": ("qyteti.v_kantieret_tani", "titulli, organizata, arsyeja, pershkrimi, nga, deri, linku", 0),
 }
 
 
 def shtresa(conn, emri: str) -> dict:
-    view, fushat = SHTRESAT[emri]
+    view, fushat, thjeshto = SHTRESAT[emri]
+    geom = f"ST_SimplifyPreserveTopology(geom, {thjeshto})" if thjeshto else "geom"
     return conn.execute(f"""
         SELECT json_build_object('type', 'FeatureCollection', 'features', coalesce(json_agg(
-            json_build_object('type', 'Feature', 'geometry', ST_AsGeoJSON(geom, 6)::json,
-                              'properties', to_jsonb(t) - 'geom')), '[]'))
-        FROM (SELECT {fushat}, geom FROM {view} WHERE geom IS NOT NULL) t""").fetchone()[0]
+            json_build_object('type', 'Feature', 'geometry', ST_AsGeoJSON(g, 5)::json,
+                              'properties', to_jsonb(t) - 'g')), '[]'))
+        FROM (SELECT {fushat}, {geom} AS g FROM {view} WHERE geom IS NOT NULL) t""").fetchone()[0]
 
 
-def konteksti(conn) -> dict:
-    tani = {b: {"emri": e, "koha": k.isoformat(), "vlera": v, "tekst": t, "te_dhena": d}
-            for b, e, k, v, t, d in conn.execute(
-                "SELECT burimi, emri, koha, vlera_num, vlera_tekst, te_dhena FROM qyteti.v_konteksti_tani")}
-    seri = {}
-    for burimi, koha, vlera in conn.execute("""
-            SELECT o.burimi, m.koha, m.vlera_num FROM qyteti.matjet m JOIN qyteti.objektet o ON o.id = m.objekt_id
-            WHERE o.burimi IN ('moti', 'elba') AND m.koha >= now() - interval '48 hours' ORDER BY m.koha"""):
-        seri.setdefault(burimi, []).append([koha.isoformat(), vlera])
-    return {"tani": tani, "seri": seri}
+def objekti_konteksti(conn, burimi: str, ore: int) -> dict | None:
+    rr = conn.execute("""SELECT o.id, o.emri, o.atribute, k.koha, k.vlera_num, k.vlera_tekst, k.te_dhena
+                         FROM qyteti.objektet o JOIN qyteti.v_konteksti_tani k USING (burimi)
+                         WHERE o.burimi = %s LIMIT 1""", (burimi,)).fetchone()
+    if not rr:
+        return None
+    oid, emri, atribute, koha, vlera, tekst, te_dhena = rr
+    seria = [[k.isoformat(), v] for k, v in conn.execute(
+        """SELECT koha, vlera_num FROM qyteti.matjet WHERE objekt_id = %s
+           AND koha >= now() - make_interval(hours => %s) ORDER BY koha""", (oid, ore))]
+    return {"emri": emri, "atribute": atribute, "koha": koha.isoformat(), "vlera": vlera,
+            "tekst": tekst, "te_dhena": te_dhena, "seria": seria}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -125,10 +134,12 @@ class Handler(SimpleHTTPRequestHandler):
                     q = {k: v[0] for k, v in parse_qs(url.query).items()}
                     hapi = 60 if q.get("hapi") == "60" else 15
                     data = seria(conn, q.get("nga") or None, q.get("deri") or None, hapi)
-                elif url.path.startswith("/api/qyteti/") and url.path.split("/")[-1] in SHTRESAT:
+                elif url.path.startswith("/api/shtresa/") and url.path.split("/")[-1] in SHTRESAT:
                     data = shtresa(conn, url.path.split("/")[-1])
-                elif url.path == "/api/konteksti":
-                    data = konteksti(conn)
+                elif url.path == "/api/moti":
+                    data = objekti_konteksti(conn, "moti", 24)
+                elif url.path == "/api/elba":
+                    data = objekti_konteksti(conn, "elba", 36)
                 else:
                     return self.send_error(404)
             trupi = json.dumps(data, separators=(",", ":")).encode("utf-8")

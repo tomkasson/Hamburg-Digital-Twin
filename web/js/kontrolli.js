@@ -28,12 +28,21 @@ export async function merr(url) {
   return r.json();
 }
 
+// shiriti i kohës (poshtë, si te një video player)
 const PANELI = (titulli, nentitulli, butonat) => `
-  <h1>${titulli}</h1>
-  <div class="sub">${nentitulli}</div>
-  <div id="ora">--:--</div>
-  <div id="dita">–</div>
-  <div class="rresht">
+  <div class="koha-butonat">
+    <button id="luaj" title="Luaj / pauzë">▶</button>
+    <select id="shpejtesia" title="Shpejtësia">
+      <option value="250">1×</option><option value="120" selected>2×</option><option value="50">5×</option>
+    </select>
+    <button id="live" title="Kalo te matja më e fundit dhe përditëso vetë">● Live</button>
+  </div>
+  <div class="koha-ora"><div id="ora">--:--</div><div id="dita" class="sub">–</div></div>
+  <div class="koha-rreshqitesi">
+    <canvas id="qyteti"></canvas>
+    <input id="rreshqitesi" type="range" min="0" max="0" value="0">
+  </div>
+  <div class="koha-periudha">
     <select id="periudha" title="Periudha">
       <option value="24h" selected>24 orët e fundit</option>
       <option value="sot">Sot</option>
@@ -42,25 +51,12 @@ const PANELI = (titulli, nentitulli, butonat) => `
       <option value="dita">Një ditë…</option>
       <option value="lire">Interval i lirë…</option>
     </select>
-    <select id="hapi" title="Hapi kohor">
-      <option value="15" selected>15 min</option>
-      <option value="60">1 orë</option>
-    </select>
-  </div>
-  <div class="rresht" id="zgjedh-diten" hidden><input type="date" id="dita-input"></div>
-  <div class="rresht" id="zgjedh-lire" hidden>
-    <input type="datetime-local" id="nga-input" step="900"> <span class="sub">–</span>
-    <input type="datetime-local" id="deri-input" step="900">
-    <button id="shfaq">Shfaq</button>
-  </div>
-  <canvas id="qyteti"></canvas>
-  <input id="rreshqitesi" type="range" min="0" max="0" value="0">
-  <div class="rresht">
-    <button id="luaj">▶ Luaj</button>
-    <select id="shpejtesia" title="Shpejtësia">
-      <option value="250">1×</option><option value="120" selected>2×</option><option value="50">5×</option>
-    </select>
-    <button id="live" title="Kalo te matja më e fundit dhe përditëso vetë">● Live</button>
+    <select id="hapi" title="Hapi kohor"><option value="15" selected>15 min</option><option value="60">1 orë</option></select>
+    <span id="zgjedh-diten" hidden><input type="date" id="dita-input"></span>
+    <span id="zgjedh-lire" hidden>
+      <input type="datetime-local" id="nga-input" step="900">–<input type="datetime-local" id="deri-input" step="900">
+      <button id="shfaq">Shfaq</button>
+    </span>
     ${butonat}
   </div>`;
 
@@ -141,10 +137,10 @@ export function krijoKontrollin({ panel, titulli, nentitulli, butonat = "", neKu
     if (!K.S?.kohet.length) return;
     ndal_live();
     if (K.i >= K.S.kohet.length - 1) shko(0);
-    $("luaj").textContent = "⏸ Pauzë";
+    $("luaj").textContent = "⏸";
     timer = setInterval(() => K.i < K.S.kohet.length - 1 ? shko(K.i + 1) : ndalo(), +$("shpejtesia").value);
   }
-  function ndalo() { clearInterval(timer); timer = null; $("luaj").textContent = "▶ Luaj"; }
+  function ndalo() { clearInterval(timer); timer = null; $("luaj").textContent = "▶"; }
   function nis_live() {
     ndalo(); $("periudha").value = "24h"; $("hapi").value = "15";
     $("zgjedh-diten").hidden = $("zgjedh-lire").hidden = true;

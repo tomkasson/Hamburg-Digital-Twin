@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS qyteti.objektet (
     vlera_fundit_tekst text,
     UNIQUE (burimi, jashtem_id)
 );
+-- objektet që zhduken nga burimi (njoftime, kantiere) mbeten në histori, por me aktiv = false
+ALTER TABLE qyteti.objektet ADD COLUMN IF NOT EXISTS aktiv boolean NOT NULL DEFAULT true;
+ALTER TABLE qyteti.objektet ADD COLUMN IF NOT EXISTS pare_se_fundi timestamptz;
+
 CREATE INDEX IF NOT EXISTS objektet_geom_idx   ON qyteti.objektet USING gist (geom);
 CREATE INDEX IF NOT EXISTS objektet_burimi_idx ON qyteti.objektet (burimi);
 
@@ -74,14 +78,57 @@ LEFT JOIN qyteti.objektet c
        ON c.burimi = 'stadtrad_cargo' AND c.atribute->>'stationsNummer' = b.atribute->>'stationsNummer'
 WHERE b.burimi = 'stadtrad';
 
+DROP VIEW IF EXISTS qyteti.v_fluksi_tani;
+UPDATE qyteti.objektet SET aktiv = false WHERE burimi = 'fluksi';   -- zëvendësuar nga Verkehrslage
+
 -- ---------------------------------------------------------------------
--- 🚦 Fluksi i trafikut (parashikim/simulim i LSBG) për segment rruge
+-- 🚦 Gjendja reale e trafikut (Verkehrslage): një rresht për segment
 -- ---------------------------------------------------------------------
-CREATE OR REPLACE VIEW qyteti.v_fluksi_tani AS
-SELECT id, jashtem_id, vlera_fundit_tekst AS klasa,
-       (atribute->>'streetClass')::int AS klasa_rruges,
+CREATE OR REPLACE VIEW qyteti.v_trafiku_tani AS
+SELECT id, vlera_fundit_tekst AS klasa,
+       atribute->>'strassenklasse' AS klasa_rruges,
        koha_fundit, geom
-FROM qyteti.objektet WHERE burimi = 'fluksi';
+FROM qyteti.objektet WHERE burimi = 'trafiku' AND aktiv AND vlera_fundit_tekst IS NOT NULL;
+
+-- ---------------------------------------------------------------------
+-- 🅿️ Parkimi: garazhet + Park+Ride
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE VIEW qyteti.v_parkimi_tani AS
+SELECT id,
+       atribute->>'name'                                  AS emri,
+       CASE burimi WHEN 'parkimi_pr' THEN 'P+R' ELSE coalesce(atribute->>'art', 'Parkhaus') END AS lloji,
+       vlera_fundit_num::int                              AS te_lira,
+       nullif(atribute->>'stellplaetze_gesamt', '')::numeric::int AS gjithsej,
+       atribute->>'linie'                                 AS linja,
+       koha_fundit, geom
+FROM qyteti.objektet WHERE burimi IN ('parkimi', 'parkimi_pr') AND aktiv;
+
+-- ---------------------------------------------------------------------
+-- 🌫 Cilësia e ajrit (HaLm): indeksi 1 (shumë mirë) … 6 (shumë keq)
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE VIEW qyteti.v_ajri_tani AS
+SELECT id, atribute->>'name' AS emri, atribute->>'stationstyp' AS lloji,
+       vlera_fundit_num::int AS indeksi,
+       nullif(atribute->>'NO2', '')::int  AS no2,
+       nullif(atribute->>'PM10', '')::int AS pm10,
+       nullif(atribute->>'SO2', '')::int  AS so2,
+       koha_fundit, geom
+FROM qyteti.objektet WHERE burimi = 'ajri' AND aktiv;
+
+-- ---------------------------------------------------------------------
+-- 🚓 Njoftimet e Policisë dhe 🚧 kantieret: vetëm ato aktive tani
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE VIEW qyteti.v_policia_tani AS
+SELECT id, atribute->>'status' AS statusi, atribute->>'description' AS pershkrimi,
+       atribute->>'art' AS lloji, atribute->>'start' AS nga, atribute->>'end' AS deri, geom
+FROM qyteti.objektet WHERE burimi = 'policia' AND aktiv;
+
+CREATE OR REPLACE VIEW qyteti.v_kantieret_tani AS
+SELECT id, atribute->>'titel' AS titulli, atribute->>'organisation' AS organizata,
+       atribute->>'anlass' AS arsyeja, atribute->>'umfang' AS pershkrimi,
+       atribute->>'baubeginn' AS nga, atribute->>'bauende' AS deri,
+       atribute->>'internetlink' AS linku, geom
+FROM qyteti.objektet WHERE burimi = 'kantieret' AND aktiv;
 
 -- ---------------------------------------------------------------------
 -- 🌡 Moti dhe 🌊 Elba: matja e fundit
