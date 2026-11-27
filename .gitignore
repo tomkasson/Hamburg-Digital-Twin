@@ -1,0 +1,10 @@
+# Sekrete dhe mjedisi lokal
+.env
+.venv/
+__pycache__/
+
+# Gjenerohen vetë
+logs/
+data/
+qgis/*.qgz~
+qgis/*.qgs~

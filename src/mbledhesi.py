@@ -1,0 +1,43 @@
+"""Mbledhësi: niset çdo 15 min nga Windows Task Scheduler.
+
+Për çdo sensor në databazë merr matjet e 2 orëve të fundit, shton të rejat,
+përditëson statusin (aktiv / pa sinjal) dhe lë një gjurmë te trafiku.mbledhjet.
+
+    .venv\\Scripts\\python src\\mbledhesi.py
+"""
+
+import datetime as dt
+
+import api
+import db
+from konfig import CFG, logger
+
+log = logger("mbledhesi")
+
+
+def main() -> None:
+    nga = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=CFG["mbledhesi"]["dritarja_oreve"])
+    te_reja = gabime = 0
+    with db.lidhu() as conn:
+        sensoret = db.lista_e_sensoreve(conn)
+        if not sensoret:
+            log.error("Nuk ka sensorë në databazë. Nis njëherë ngarko_historine.py.")
+            return
+        for ds_id in sensoret:
+            try:
+                te_reja += db.ruaj_matjet(conn, ds_id, api.matjet(ds_id, nga))
+            except Exception as e:
+                gabime += 1
+                log.warning(f"sensori {ds_id}: {e}")
+        aktive = db.perditeso_statusin(conn, dt.timedelta(hours=CFG["mbledhesi"]["pa_sinjal_pas_oreve"]))
+        db.regjistro_mbledhjen(conn, te_reja, aktive, len(sensoret), gabime)
+    log.info(f"+{te_reja} matje të reja | {aktive}/{len(sensoret)} sensorë aktivë"
+             + (f" | {gabime} gabime" if gabime else ""))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        log.exception("Mbledhja dështoi")
+        raise

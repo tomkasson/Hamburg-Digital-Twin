@@ -1,0 +1,25 @@
+# Hamburg-Twin: cilësimet (pa fjalëkalime – ato janë te .env)
+
+[api]
+base_url = "https://iot.hamburg.de/v1.1"
+# Datastreams e numërimit të trafikut në intervale 15-minutëshe
+layer_filter = "Zaehlstelle_15-Min"
+timeout_sekonda = 60
+
+[sensoret]
+max_sensore = 80          # sa sensorë aktivë të ndjekim
+aktiv_brenda_oreve = 2    # sensor "aktiv" kur ka dërguar në kaq orë të fundit
+
+[mbledhesi]
+dritarja_oreve = 2        # sa orë prapa kontrollon çdo nisje
+pa_sinjal_pas_oreve = 1   # pa të dhëna më shumë se kaq = "pa sinjal"
+
+[historia]
+oret = 168                # sa orë histori ngarkon ngarko_historine.py (7 ditë)
+
+[databaza]
+host = "localhost"
+port = 5432
+emri = "hamburg_twin"
+perdoruesi = "postgres"
+# fjalëkalimi: te .env si PGPASSWORD
