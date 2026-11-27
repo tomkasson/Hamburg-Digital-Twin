@@ -22,7 +22,10 @@
            padding: 6px 12px; font: inherit; cursor: pointer; }
   button:hover { background: #2a3344; }
   button.aktiv { background: #d62828; border-color: #d62828; }
+  [hidden] { display: none !important; }
   #rreshqitesi { width: 100%; accent-color: #f77f00; margin-top: 10px; }
+  input[type=date], input[type=datetime-local] { background: #1f2633; color: var(--ink); border: 1px solid var(--line);
+           border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 12px; color-scheme: dark; min-width: 0; flex: 1; }
   select { background: #1f2633; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px; }
   #legjenda { bottom: 28px; left: 16px; padding: 10px 14px; width: 340px; box-sizing: border-box; }
   .shkalla { height: 10px; border-radius: 5px; margin: 6px 0 3px;
@@ -42,6 +45,26 @@
   <div class="sub">Ngarkesa e rrugëve krahasuar me pikun e tyre të zakonshëm</div>
   <div id="ora">--:--</div>
   <div id="dita">–</div>
+  <div class="rresht">
+    <select id="periudha" title="Periudha">
+      <option value="24h" selected>24 orët e fundit</option>
+      <option value="sot">Sot</option>
+      <option value="dje">Dje</option>
+      <option value="7d">7 ditët e fundit</option>
+      <option value="dita">Një ditë…</option>
+      <option value="lire">Interval i lirë…</option>
+    </select>
+    <select id="hapi" title="Hapi kohor">
+      <option value="15" selected>15 min</option>
+      <option value="60">1 orë</option>
+    </select>
+  </div>
+  <div class="rresht" id="zgjedh-diten" hidden><input type="date" id="dita-input"></div>
+  <div class="rresht" id="zgjedh-lire" hidden>
+    <input type="datetime-local" id="nga-input" step="900"> <span class="sub">–</span>
+    <input type="datetime-local" id="deri-input" step="900">
+    <button id="shfaq">Shfaq</button>
+  </div>
   <canvas id="qyteti"></canvas>
   <input id="rreshqitesi" type="range" min="0" max="0" value="0">
   <div class="rresht">
@@ -80,14 +103,10 @@ const $ = id => document.getElementById(id);
 
 const harta = new maplibregl.Map({
   container: "harta",
-  center: [10.0, 53.56], zoom: 11.2, attributionControl: { compact: true },
-  style: {
-    version: 8,
-    sources: { baza: { type: "raster", tileSize: 256,
-      tiles: ["a", "b", "c", "d"].map(s => `https://${s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png`),
-      attribution: "© OpenStreetMap contributors © CARTO · Të dhënat: Urban Data Platform Hamburg" } },
-    layers: [{ id: "baza", type: "raster", source: "baza", paint: { "raster-opacity": 0.9 } }]
-  }
+  center: [10.0, 53.56], zoom: 11.2,
+  attributionControl: { compact: true, customAttribution: "Të dhënat: Urban Data Platform Hamburg" },
+  // OpenFreeMap "dark": hartë bazë vektoriale falas, pa API key
+  style: "https://tiles.openfreemap.org/styles/dark"
 });
 harta.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
@@ -96,8 +115,7 @@ let S = null, i = 0, timer = null, liveTimer = null;
 async function merr(url) { const r = await fetch(url); if (!r.ok) throw new Error(url); return r.json(); }
 
 harta.on("load", async () => {
-  const [rruget, sensoret, seria] = await Promise.all([merr("/api/rruget"), merr("/api/sensoret"), merr("/api/seria")]);
-  S = seria;
+  const [rruget, sensoret] = await Promise.all([merr("/api/rruget"), merr("/api/sensoret")]);
   harta.addSource("rruget", { type: "geojson", data: rruget });
   harta.addSource("sensoret", { type: "geojson", data: sensoret });
 
@@ -119,19 +137,64 @@ harta.on("load", async () => {
   // popup mbi sensorë
   const popup = new maplibregl.Popup({ closeButton: false, offset: 8 });
   harta.on("mousemove", "sensoret", e => {
-    const p = e.features[0].properties, v = S.vlera[p.ds]?.[i], n = S.ngarkesa[p.ds]?.[i];
+    const p = e.features[0].properties, v = S?.vlera[p.ds]?.[i], n = S?.ngarkesa[p.ds]?.[i];
     harta.getCanvas().style.cursor = "pointer";
     popup.setLngLat(e.lngLat).setHTML(`<b>${p.rruga ?? "Rrugë e panjohur"}</b><br>
       Pika ${p.zaehlstelle} · ${p.statusi}<br>
-      ${v == null ? "pa matje" : `<b>${v * 4}</b> automjete/orë · ngarkesa <b>${Math.round(n * 100)}%</b>`}`).addTo(harta);
+      ${v == null ? "pa matje" : `<b>${v * S.ne_ore}</b> automjete/orë · ngarkesa <b>${Math.round(n * 100)}%</b>`}`).addTo(harta);
   });
   harta.on("mouseleave", "sensoret", () => { harta.getCanvas().style.cursor = ""; popup.remove(); });
 
-  $("rreshqitesi").max = S.kohet.length - 1;
-  vizato_qytetin();
-  shko(S.kohet.length - 1);
+  await ngarko_serine();
   $("ngarkimi").remove();
 });
+
+// --- periudha dhe hapi kohor -------------------------------------------------
+const lokale = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+function mesnata(diteParapa = 0) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - diteParapa); return d; }
+
+function url_e_serise() {
+  const p = $("periudha").value, q = new URLSearchParams({ hapi: $("hapi").value });
+  const vendos = (nga, deri) => { q.set("nga", lokale(nga)); if (deri) q.set("deri", lokale(deri)); };
+  if (p === "24h") vendos(new Date(Date.now() - 864e5));
+  if (p === "sot") vendos(mesnata(0));
+  if (p === "dje") vendos(mesnata(1), mesnata(0));
+  if (p === "7d")  vendos(new Date(Date.now() - 7 * 864e5));
+  if (p === "dita" && $("dita-input").value) {
+    const d = new Date($("dita-input").value + "T00:00"); vendos(d, new Date(d.getTime() + 864e5));
+  }
+  if (p === "lire" && $("nga-input").value && $("deri-input").value) {
+    q.set("nga", $("nga-input").value); q.set("deri", $("deri-input").value);
+  }
+  return "/api/seria?" + q;
+}
+
+async function ngarko_serine(neFund = false) {
+  ndalo();
+  S = await merr(url_e_serise());
+  if (!S.kohet.length) {
+    totali = []; $("ora").textContent = "--:--";
+    $("dita").textContent = "Nuk ka të dhëna për këtë periudhë."; $("rreshqitesi").max = 0;
+    vizato_kursorin(); return;
+  }
+  $("rreshqitesi").max = S.kohet.length - 1;
+  vizato_qytetin();
+  shko(neFund || $("periudha").value === "24h" ? S.kohet.length - 1 : 0);
+}
+
+$("periudha").addEventListener("change", () => {
+  const p = $("periudha").value;
+  $("zgjedh-diten").hidden = p !== "dita";
+  $("zgjedh-lire").hidden = p !== "lire";
+  if (p === "dita" && !$("dita-input").value) $("dita-input").value = lokale(mesnata(1)).slice(0, 10);
+  if (p === "lire" && !$("nga-input").value) {
+    $("nga-input").value = lokale(mesnata(1)); $("deri-input").value = lokale(mesnata(0));
+  }
+  ndal_live(); ngarko_serine();
+});
+$("hapi").addEventListener("change", () => ngarko_serine());
+$("dita-input").addEventListener("change", () => ngarko_serine());
+$("shfaq").addEventListener("click", () => ngarko_serine());
 
 function shprehja(vlerat, gabim, transform) {
   const e = ["match", ["get", "ds"]];
@@ -151,7 +214,8 @@ function shko(k) {
   harta.setPaintProperty("rruget-shkelqim", "line-width", ["+", trashesia, 6]);
 
   const d = new Date(S.kohet[i]);
-  $("ora").textContent = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+  const ora = x => x.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+  $("ora").textContent = S.hapi === 60 ? `${ora(d)}–${ora(new Date(d.getTime() + 36e5))}` : ora(d);
   const dita = new Date(d.toLocaleString("en-US", { timeZone: "Europe/Berlin" })).getDay();
   $("dita").textContent = `${DITET[dita]}, ${d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" })}`;
   $("rreshqitesi").value = i;
@@ -165,6 +229,7 @@ function vizato_qytetin() {
   vizato_kursorin();
 }
 function vizato_kursorin() {
+  if (!totali.length) { const c = $("qyteti"); c.getContext("2d").clearRect(0, 0, c.width, c.height); return; }
   const c = $("qyteti"), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
   c.width = w * dpr; c.height = h * dpr;
   const g = c.getContext("2d"); g.scale(dpr, dpr);
@@ -182,6 +247,7 @@ $("shpejtesia").addEventListener("change", () => { if (timer) { ndalo(); luaj();
 $("live").addEventListener("click", () => liveTimer ? ndal_live() : nis_live());
 
 function luaj() {
+  if (!S?.kohet.length) return;
   ndal_live();
   if (i >= S.kohet.length - 1) shko(0);
   $("luaj").textContent = "⏸ Pauzë";
@@ -189,12 +255,12 @@ function luaj() {
 }
 function ndalo() { clearInterval(timer); timer = null; $("luaj").textContent = "▶ Luaj"; }
 
-async function rifresko() {
-  S = await merr("/api/seria");
-  $("rreshqitesi").max = S.kohet.length - 1;
-  vizato_qytetin(); shko(S.kohet.length - 1);
+const rifresko = () => ngarko_serine(true);
+function nis_live() {
+  ndalo(); $("periudha").value = "24h"; $("hapi").value = "15";
+  $("zgjedh-diten").hidden = $("zgjedh-lire").hidden = true;
+  $("live").classList.add("aktiv"); rifresko(); liveTimer = setInterval(rifresko, 5 * 60 * 1000);
 }
-function nis_live() { ndalo(); $("live").classList.add("aktiv"); rifresko(); liveTimer = setInterval(rifresko, 5 * 60 * 1000); }
 function ndal_live() { clearInterval(liveTimer); liveTimer = null; $("live").classList.remove("aktiv"); }
 </script>
 </body>

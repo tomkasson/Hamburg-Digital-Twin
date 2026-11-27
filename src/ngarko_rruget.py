@@ -16,7 +16,10 @@ R = CFG["rruget"]
 
 
 def kufijte(conn) -> tuple[float, float, float, float]:
-    """Bbox i sensorëve + një buffer, në rendin e Overpass: (jug, perëndim, veri, lindje)."""
+    """Zona në rendin e Overpass: (jug, perëndim, veri, lindje).
+    Nga config [rruget].bbox, ose bbox i sensorëve + buffer."""
+    if "bbox" in R:
+        return tuple(R["bbox"])
     xmin, ymin, xmax, ymax = conn.execute("""
         SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e)
         FROM (SELECT ST_Expand(ST_Extent(geom)::geometry, %s) AS e FROM trafiku.sensoret) x""",
@@ -33,13 +36,13 @@ def sql_urdhrat(path) -> list[str]:
 
 def overpass(bbox) -> list[dict]:
     llojet = "|".join(R["llojet"])
-    query = f"""[out:json][timeout:180];
+    query = f"""[out:json][timeout:300];
 way["highway"~"^({llojet})(_link)?$"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
 out tags geom;"""
     kerkesa = urllib.request.Request(
         R["overpass_url"], data=urllib.parse.urlencode({"data": query}).encode(),
         headers={"User-Agent": "Hamburg-Twin/0.4 (projekt mesimor)"})
-    with urllib.request.urlopen(kerkesa, timeout=240) as r:
+    with urllib.request.urlopen(kerkesa, timeout=360) as r:
         return json.loads(r.read().decode("utf-8"))["elements"]
 
 

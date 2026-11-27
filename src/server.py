@@ -6,7 +6,7 @@
 API:
   /api/rruget    GeoJSON i rrugëve (me sensorin që i përfaqëson)
   /api/sensoret  GeoJSON i sensorëve të makinave
-  /api/seria     ngarkesa e çdo sensori për çdo 15 min (ditët e fundit)
+  /api/seria     ngarkesa e çdo sensori: ?nga=2026-11-26T00:00&deri=2026-11-27T00:00&hapi=15|60
 """
 
 import json
@@ -40,22 +40,35 @@ def sensoret(conn) -> dict:
         FROM trafiku.sensoret WHERE lloji = 'Kfz'""").fetchone()[0]
 
 
-def seria(conn, dite: int) -> dict:
+def seria(conn, nga: str | None, deri: str | None, hapi: int) -> dict:
+    """Ngarkesa e sensorëve të makinave mes 'nga' dhe 'deri' (ora e Hamburgut),
+    në hapa 15 ose 60 minutëshe. Pa nga/deri: ditët e fundit sipas config."""
     rreshtat = conn.execute("""
-        SELECT m.datastream_id, m.fillimi, m.vlera, ref.piku_normal
+        WITH kufijte AS (
+            SELECT coalesce(%(nga)s::timestamp AT TIME ZONE 'Europe/Berlin',
+                            now() - make_interval(days => %(dite)s)) AS nga,
+                   coalesce(%(deri)s::timestamp AT TIME ZONE 'Europe/Berlin', now()) AS deri)
+        SELECT m.datastream_id,
+               date_bin(make_interval(mins => %(hapi)s), m.fillimi, timestamptz '2000-01-01 00:00+00') AS koha,
+               sum(m.vlera)  AS vlera,
+               avg(m.vlera) / ref.piku_normal AS ngarkesa
         FROM trafiku.matjet m
         JOIN trafiku.sensoret s USING (datastream_id)
         JOIN trafiku.v_reference ref USING (datastream_id)
-        WHERE s.lloji = 'Kfz' AND m.fillimi >= now() - make_interval(days => %s)
-        ORDER BY m.fillimi""", (dite,)).fetchall()
+        CROSS JOIN kufijte k
+        WHERE s.lloji = 'Kfz' AND m.fillimi >= k.nga AND m.fillimi < k.deri
+        GROUP BY m.datastream_id, koha, ref.piku_normal
+        ORDER BY koha""", {"nga": nga, "deri": deri, "hapi": hapi, "dite": CFG["server"]["dite"]}).fetchall()
     kohet = sorted({r[1] for r in rreshtat})
     indeksi = {k: i for i, k in enumerate(kohet)}
     vlera, ngarkesa = {}, {}
-    for ds, koha, v, piku in rreshtat:
+    for ds, koha, v, n in rreshtat:
         i = indeksi[koha]
-        vlera.setdefault(ds, [None] * len(kohet))[i] = v
-        ngarkesa.setdefault(ds, [None] * len(kohet))[i] = round(v / piku, 2)
-    return {"kohet": [k.isoformat() for k in kohet], "vlera": vlera, "ngarkesa": ngarkesa}
+        vlera.setdefault(ds, [None] * len(kohet))[i] = int(v)
+        ngarkesa.setdefault(ds, [None] * len(kohet))[i] = round(float(n), 2)
+    return {"kohet": [k.isoformat() for k in kohet], "hapi": hapi,
+            "ne_ore": 60 // hapi,               # sa herë shumëzohet vlera për automjete/orë
+            "vlera": vlera, "ngarkesa": ngarkesa}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -73,8 +86,9 @@ class Handler(SimpleHTTPRequestHandler):
                 elif url.path == "/api/sensoret":
                     data = sensoret(conn)
                 elif url.path == "/api/seria":
-                    dite = int(parse_qs(url.query).get("dite", [CFG["server"]["dite"]])[0])
-                    data = seria(conn, min(max(dite, 1), 31))
+                    q = {k: v[0] for k, v in parse_qs(url.query).items()}
+                    hapi = 60 if q.get("hapi") == "60" else 15
+                    data = seria(conn, q.get("nga") or None, q.get("deri") or None, hapi)
                 else:
                     return self.send_error(404)
             trupi = json.dumps(data, separators=(",", ":")).encode("utf-8")
