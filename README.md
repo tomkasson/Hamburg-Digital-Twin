@@ -34,7 +34,9 @@ QGIS (Temporal Controller) · Web (Faza 4) · 3D (Faza 5)
 | `src/analiza.py` | Raporti HTML (profili, pikët, cilësia) → `raporte/` |
 | `src/ngarko_rruget.py` | Rrugët nga OSM (Overpass) + map-matching me sensorët |
 | `src/server.py` | Serveri i hartës web (API nga PostGIS) |
-| `web/index.html` | Harta web: rrugët me ngjyra, film 7-ditor, Live |
+| `web/index.html` | Harta 2D: rrugët me ngjyra, periudha, film, Live, 3D i shpejtë |
+| `web/3d.html` | Qyteti 3D: ndërtesat LoD2 (basemap.de) + rrugët + kolonat e trafikut |
+| `web/js/kontrolli.js` | Kontrollet e kohës, të përbashkëta për 2D dhe 3D |
 | `scripts/setup.ps1` | Konfigurimi i parë, gjithçka me një komandë |
 | `scripts/regjistro_detyren.ps1` | Regjistron mbledhësin në Task Scheduler |
 | `qgis/` | Projektet QGIS |
@@ -79,7 +81,9 @@ database `hamburg_twin`, user `postgres`. Pastaj tërhiq `trafiku.v_matjet`
 - [x] Faza 2: QGIS mbi PostGIS (heatmap + Temporal, gjendja tani)
 - [x] Faza 3: analiza (profili javor, pikët, cilësia) + raporti HTML
 - [x] Faza 4: harta web, rrugët me ngjyra sipas trafikut (MapLibre)
-- [ ] Faza 5: qyteti 3D (CityGML LoD2 → 3D Tiles, CesiumJS)
+- [x] Faza 5a: 3D në hartën web (ndërtesat OSM + kolonat e trafikut)
+- [x] Faza 5b: qyteti 3D me ndërtesat zyrtare LoD2 (basemap.de 3D Tiles, CesiumJS) → `web/3d.html`
 - [ ] Faza 6: paralajmërime (cikli në dy drejtime)
 
-Burimi i të dhënave: Freie und Hansestadt Hamburg, Urban Data Platform (iot.hamburg.de).
+Burimet: Freie und Hansestadt Hamburg, Urban Data Platform (iot.hamburg.de) · © OpenStreetMap contributors ·
+ndërtesat 3D © basemap.de / BKG, GeoBasis-DE.

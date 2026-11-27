@@ -72,6 +72,11 @@ def seria(conn, nga: str | None, deri: str | None, hapi: int) -> dict:
 
 
 class Handler(SimpleHTTPRequestHandler):
+    # Windows ndonjëherë i jep .js tipin "text/plain" nga regjistri -> modulet ES nuk ngarkohen
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
+                      ".js": "text/javascript", ".mjs": "text/javascript",
+                      ".css": "text/css", ".json": "application/json", ".html": "text/html"}
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(WEB), **kw)
 
