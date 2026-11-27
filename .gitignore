@@ -6,5 +6,6 @@ __pycache__/
 # Gjenerohen vetë
 logs/
 data/
+raporte/
 qgis/*.qgz~
 qgis/*.qgs~
