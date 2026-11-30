@@ -14,3 +14,9 @@ def objektet(dataset: str, collection: str, faqja: int = 1000):
         params = None
         yield from data.get("features", [])
         url = next((l["href"] for l in data.get("links", []) if l.get("rel") == "next"), None)
+
+
+def i_pari(dataset: str, collection: str) -> dict | None:
+    """Vetëm objekti i parë: për të parë shpejt nëse burimi ka botuar diçka të re."""
+    data = get(f"{BASE}/{dataset}/collections/{collection}/items", {"f": "json", "limit": 1})
+    return next(iter(data.get("features", [])), None)

@@ -1,6 +1,7 @@
 """Lexon config.toml dhe .env – një vend i vetëm për cilësimet."""
 
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 import sys
 import tomllib
@@ -41,7 +42,7 @@ def logger(emri: str) -> logging.Logger:
     if not log.handlers:
         log.setLevel(logging.INFO)
         fmt = logging.Formatter("%(asctime)s  %(levelname)-7s %(message)s", "%Y-%m-%d %H:%M:%S")
-        handlers = [logging.FileHandler(LOGS / f"{emri}.log", encoding="utf-8")]
+        handlers = [RotatingFileHandler(LOGS / f"{emri}.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8")]
         if sys.stderr:                       # pythonw (Task Scheduler) nuk ka konsolë
             handlers.append(logging.StreamHandler())
         for h in handlers:

@@ -2,10 +2,10 @@
 // Hamburg-Twin · pamja 3D me CesiumJS + ndërtesat zyrtare LoD2 (basemap.de)
 // Ndërfaqja e njëjtë me harta2d.js. Cesium ngarkohet vetëm herën e parë që hapet 3D.
 // =============================================================================
-import { pershkrimi, RADARI_WMS, SIMBOLET, TYMI } from "./shtresat.js";
+import { pershkrimi, RADARI_WMS, SIMBOLET } from "./shtresat.js";
 import { ngjyra_rgb } from "./kontrolli.js";
-import { ikona, tymi, DPR } from "./ikonat.js";
-import { siperfaqja, te_ndotura, era } from "./ajri.js";
+import { ikona, DPR } from "./ikonat.js";
+import { maska, zhurma, era, ZONA } from "./ajri.js";
 
 const CESIUM = "https://cdn.jsdelivr.net/npm/cesium@1/Build/Cesium/";
 const LOD2 = "https://sgx.geodatenzentrum.de/gdz_basemapde_3d_gebaeude/lod2_4326_null.json";
@@ -39,13 +39,12 @@ export class Harta3D {
       animation: false, timeline: false, fullscreenButton: false, infoBox: false, selectionIndicator: false,
       useBrowserRecommendedResolution: false        // vizato me densitetin e plotë të ekranit → ikona të mprehta
     });
-    this.viewer.clock.shouldAnimate = true;         // ora duhet të ecë që tymi (sistemet e grimcave) të lëvizë
     const v = this.viewer, baza = v.imageryLayers.get(0);
     Object.assign(baza, { brightness: 0.32, contrast: 1.35, saturation: 0.15 });
     v.scene.globe.baseColor = C.Color.fromCssColorString("#0d1117");
     v.scene.backgroundColor = C.Color.fromCssColorString("#0d1117");
     v.scene.postProcessStages.fxaa.enabled = true;
-    v.creditDisplay.addStaticCredit?.(new C.Credit("Ndërtesat 3D: © basemap.de / BKG, GeoBasis-DE"));
+    v.creditDisplay.addStaticCredit?.(new C.Credit("3D-Gebäude: © basemap.de / BKG, GeoBasis-DE"));
 
     try {
       this.ndertesat = await C.Cesium3DTileset.fromUrl(LOD2, { maximumScreenSpaceError: 12 });
@@ -78,7 +77,7 @@ export class Harta3D {
   /** të dhënat e një shtrese: linjat (trafiku) si një primitiv, pikat si entitete */
   async vendos(id, fc) {
     const C = this.C, v = this.viewer;
-    if (id === "ajri") return this.#tymi(fc);
+    if (id === "ajri") return this.#smogu(fc);
     // ikonat SVG gatitet para se të ndërtohet shtresa (async); thirrja e fundit fiton
     const radha = this.radha = { ...this.radha, [id]: (this.radha?.[id] ?? 0) + 1 };
     const sim = SIMBOLET[id], ikonat = {};
@@ -141,51 +140,47 @@ export class Harta3D {
     this.shtresat[id] = { burimi };
   }
 
-  /** ajri i ndotur: smog në tokë + tym i vërtetë 3D (sistem grimcash) që ngrihet te çdo stacion dhe e merr era */
-  async #tymi(fc) {
+  /** smogu si sipërfaqe 40 m mbi tokë, mes ndërtesave: maska (ku/sa) × dy shtresa mjegulle që i shtyn era.
+   *  Animacioni bëhet në GPU (shader): çdo kuadër ndryshojnë vetëm dy numra (zhvendosjet). */
+  async #smogu(fc) {
     const C = this.C, v = this.viewer;
-    for (const ps of this.tymrat ?? []) v.scene.primitives.remove(ps);
-    this.tymrat = [];
-    if (this.ajri_shtresa) { v.imageryLayers.remove(this.ajri_shtresa); this.ajri_shtresa = null; }
-    const s = siperfaqja(fc);
-    if (s) {
-      const ofruesi = await C.SingleTileImageryProvider.fromUrl(s.url, { rectangle: C.Rectangle.fromDegrees(...s.zona) });
-      this.ajri_shtresa = v.imageryLayers.addImageryProvider(ofruesi);
-      this.ajri_shtresa.alpha = 0.8;
-      this.ajri_shtresa.show = !!this.dukshme.ajri;
-    }
-    const stacionet = te_ndotura(fc);
-    if (!stacionet.length) return;
+    if (this.smogu) { v.scene.primitives.remove(this.smogu); this.smogu = null; }
+    this.heqSmogun?.(); this.heqSmogun = null;
+    const m = maska(fc);
+    if (!m) return;
     const { drejtimi, forca } = await era(), rad = drejtimi * Math.PI / 180;
-    for (const f of stacionet) {
-      const [lon, lat] = f.geometry.coordinates, niveli = Math.min(f.properties.indeksi, 6);
-      const enu = C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(lon, lat, 15));
-      // era si nxitim në koordinatat e botës (lindje/veri të vendit)
-      const e = C.Matrix4.multiplyByPointAsVector(enu, new C.Cartesian3(Math.sin(rad), Math.cos(rad), 0.15), new C.Cartesian3());
-      C.Cartesian3.multiplyByScalar(C.Cartesian3.normalize(e, e), 3 * forca, e);
-      const shtese = new C.Cartesian3();
-      const ngjyra = C.Color.fromCssColorString(TYMI[niveli]);
-      const ps = v.scene.primitives.add(new C.ParticleSystem({
-        image: tymi(TYMI[niveli], 64), modelMatrix: enu,
-        emitter: new C.ConeEmitter(C.Math.toRadians(22)),
-        emissionRate: { 4: 3, 5: 5, 6: 8 }[niveli],
-        startColor: ngjyra.withAlpha(0.55 + 0.1 * (niveli - 4)), endColor: ngjyra.withAlpha(0),
-        startScale: 1, endScale: 6, minimumParticleLife: 8, maximumParticleLife: 12,
-        minimumSpeed: 10, maximumSpeed: 18, imageSize: new C.Cartesian2(90, 90), sizeInMeters: true,
-        updateCallback: (grimca, dt) => {
-          C.Cartesian3.multiplyByScalar(e, dt, shtese);
-          C.Cartesian3.add(grimca.velocity, shtese, grimca.velocity);
-        } }));
-      ps.show = !!this.dukshme.ajri;
-      this.tymrat.push(ps);
-    }
+    const materiali = new C.Material({ fabric: {
+      uniforms: { maska: m.toDataURL(), zhurma: zhurma().toDataURL(),
+                  zh1: new C.Cartesian2(0, 0), zh2: new C.Cartesian2(0, 0) },
+      source: `czm_material czm_getMaterial(czm_materialInput materialInput) {
+        czm_material mat = czm_getDefaultMaterial(materialInput);
+        vec2 st = materialInput.st;
+        vec4 k = texture(maska, st);
+        float n = texture(zhurma, fract(st * vec2(9.0, 5.25) + zh1)).a
+                + texture(zhurma, fract(st * vec2(15.0, 8.75) + zh2)).a * 0.75;
+        mat.diffuse = k.rgb;
+        mat.alpha = k.a * clamp(n, 0.0, 1.0) * 0.9;
+        return mat;
+      }` } });
+    this.smogu = v.scene.primitives.add(new C.Primitive({
+      geometryInstances: new C.GeometryInstance({ geometry: new C.RectangleGeometry({
+        rectangle: C.Rectangle.fromDegrees(...ZONA), height: 40, vertexFormat: C.EllipsoidSurfaceAppearance.VERTEX_FORMAT }) }),
+      appearance: new C.EllipsoidSurfaceAppearance({ material: materiali, aboveGround: true, translucent: true }),
+      asynchronous: false }));
+    this.smogu.show = !!this.dukshme.ajri;
+    const dx = Math.sin(rad) * forca, dy = Math.cos(rad) * forca, t0 = performance.now();
+    this.heqSmogun = v.scene.preRender.addEventListener(() => {
+      const t = (performance.now() - t0) / 1000;
+      materiali.uniforms.zh1.x = -dx * t * 0.006; materiali.uniforms.zh1.y = -dy * t * 0.006;
+      materiali.uniforms.zh2.x = -dx * t * 0.011; materiali.uniforms.zh2.y = -dy * t * 0.011;
+    });
   }
 
   shfaq(id, po) {
     this.dukshme[id] = po;
     if (!this.viewer) return;
     if (id === "radari") this.radari.show = po;
-    else if (id === "ajri") { if (this.ajri_shtresa) this.ajri_shtresa.show = po; for (const ps of this.tymrat ?? []) ps.show = po; }
+    else if (id === "ajri") { if (this.smogu) this.smogu.show = po; }
     else if (id === "ndertesat" && this.ndertesat) this.ndertesat.show = po;
     else if (id === "ngjyrat_lod2" && this.ndertesat)
       this.ndertesat.style = po ? undefined : new this.C.Cesium3DTileStyle({ color: STILI_NDERTESAVE });
@@ -246,6 +241,29 @@ export class Harta3D {
     v.camera.lookAtTransform(C.Matrix4.IDENTITY);
   }
   madhesia() { this.viewer?.resize?.(); }
+
+  /** "Mein Standort" në 3D: pikë blu mbi ndërtesa + rrethi i saktësisë në tokë */
+  uneKetu(lon, lat, saktesia, fluturo) {
+    const C = this.C, v = this.viewer;
+    if (!v) return;
+    const pozicioni = C.Cartesian3.fromDegrees(lon, lat, 2);
+    if (!this.une) {
+      this.une = v.entities.add({ position: pozicioni,
+        point: { pixelSize: 15, color: C.Color.fromCssColorString("#1e90ff"), outlineColor: C.Color.WHITE, outlineWidth: 3,
+                 disableDepthTestDistance: Number.POSITIVE_INFINITY },
+        ellipse: { semiMajorAxis: saktesia, semiMinorAxis: saktesia, height: 1,
+                   material: C.Color.fromCssColorString("#1e90ff").withAlpha(0.15),
+                   outline: true, outlineColor: C.Color.fromCssColorString("#1e90ff").withAlpha(0.6) } });
+    }
+    this.une.position = pozicioni;
+    this.une.ellipse.semiMajorAxis = this.une.ellipse.semiMinorAxis = Math.max(saktesia, 5);
+    if (fluturo) {
+      this.fluturo(false);
+      v.camera.flyTo({ destination: C.Cartesian3.fromDegrees(lon, lat - 0.0065, 650), duration: 2,
+                       orientation: { heading: 0, pitch: C.Math.toRadians(-40), roll: 0 } });
+    }
+  }
+  hiqMua() { if (this.une) { this.viewer.entities.remove(this.une); this.une = null; } }
 
   /** kamera rrotullohet ngadalë rreth pikës në qendër të ekranit */
   fluturo(po) {

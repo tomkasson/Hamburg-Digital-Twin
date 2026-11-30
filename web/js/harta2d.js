@@ -3,12 +3,17 @@
 // Ndërfaqja e njëjtë me harta3d.js: vendos(), shfaq(), sensoret(), kuadri(), kamera()
 // =============================================================================
 import * as maplibregl from "https://unpkg.com/maplibre-gl@6/dist/maplibre-gl.mjs";
-import { pershkrimi, RADARI_WMS, SIMBOLET, ME_KLASTER, TYMI } from "./shtresat.js";
+import { pershkrimi, RADARI_WMS, SIMBOLET, ME_KLASTER } from "./shtresat.js";
 import { ngjyra_css } from "./kontrolli.js";
-import { ikona, tymi, DPR } from "./ikonat.js";
-import { siperfaqja, te_ndotura, era } from "./ajri.js";
+import { ikona, DPR } from "./ikonat.js";
+import { maska, era, SmoguAnimuar, ZONA_KOORD } from "./ajri.js";
 
 const FONTI = ["Noto Sans Bold"];
+/** rreth (poligon) me rreze në metra, për saktësinë e GPS-it */
+const rrethi = (lon, lat, m) => ({ type: "Feature", geometry: { type: "Polygon", coordinates: [Array.from({ length: 65 }, (_, i) => {
+  const a = i / 64 * 2 * Math.PI;
+  return [lon + m * Math.cos(a) / (111320 * Math.cos(lat * Math.PI / 180)), lat + m * Math.sin(a) / 110570];
+})] } });
 const TEKSTI = { "text-font": FONTI, "text-size": 11, "text-anchor": "left", "text-offset": [1.45, 0],
                  "text-allow-overlap": false, "text-optional": true };
 const HALO = { "text-color": "#ffffff", "text-halo-color": "#0d1117", "text-halo-width": 1.6 };
@@ -21,10 +26,6 @@ async function ikona_per(celesi) {
                                         : ikona({ ...sim, ngjyra, madhesia: 24 }));
   return c.getContext("2d").getImageData(0, 0, c.width, c.height);
 }
-const BOSH_PNG = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).toDataURL();   // 1×1 piksel plotësisht transparent
-const ZONA_KOORD = [[9.72, 53.75], [10.34, 53.75], [10.34, 53.39], [9.72, 53.39]];
-const TYM_GRIMCA = { 4: 6, 5: 9, 6: 13 };                  // sa shtëllunga tymi për çdo nivel
-const TYM_JETA = 7000;                                       // ms: nga lind një shtëllungë deri sa zhduket
 
 // rrjedha e trafikut: viza të bardha që lëvizin përgjatë rrugëve (si te shembulli "ant path" i MapLibre)
 const VIZAT = [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0],
@@ -63,11 +64,7 @@ export class Harta2D {
 
     h.on("styleimagemissing", e => this.#shto_ikonen(e.id));
     this.klasterat = Promise.all(ME_KLASTER.map(id => this.#shto_ikonen(id + "|klaster")));
-    for (const [niveli, ngjyra] of Object.entries(TYMI)) {    // sprite-t e tymit (të buta, s'kanë nevojë për mprehtësi)
-      const c = tymi(ngjyra);
-      h.addImage("tym-" + niveli, c.getContext("2d").getImageData(0, 0, c.width, c.height), { pixelRatio: DPR });
-    }
-    this.tymi = []; this.era = { drejtimi: 70, forca: 0.6 };
+    this.smogu = new SmoguAnimuar();
 
     for (const id of RENDI.slice(1)) {
       const klaster = ME_KLASTER.includes(id);
@@ -98,17 +95,11 @@ export class Harta2D {
                    "circle-opacity": 0.85 } });
         nen.push(id);
       } else if (id === "ajri") {
-        // ajri i pastër s'shihet fare; ku ndotet: smog i butë në tokë + shtëllunga tymi që i merr era
-        h.addSource("ajri-siperfaqja", { type: "image", url: BOSH_PNG, coordinates: ZONA_KOORD });
-        h.addLayer({ id: "ajri-siperfaqja", type: "raster", source: "ajri-siperfaqja", layout: { visibility: "none" },
-          paint: { "raster-opacity": 0.8, "raster-fade-duration": 0, "raster-resampling": "linear" } }, "trafiku");
-        h.addSource("ajri-tym", { type: "geojson", data: bosh() });
-        h.addLayer({ id, type: "symbol", source: "ajri-tym", layout: { visibility: "none",
-            "icon-image": ["get", "img"], "icon-allow-overlap": true, "icon-ignore-placement": true,
-            "icon-rotate": ["get", "rot"], "icon-rotation-alignment": "map",
-            "icon-size": ["interpolate", ["linear"], ["zoom"], 10, ["*", 0.55, ["get", "sz"]], 14, ["*", 1.3, ["get", "sz"]]] },
-          paint: { "icon-opacity": ["get", "op"] } });
-        nen.push("ajri-siperfaqja", id);
+        // smogu si sipërfaqe: një canvas i gjeoreferencuar që rivizatohet ~14 herë në sekondë (pa pika, pa stacione)
+        h.addSource("ajri-smog", { type: "canvas", canvas: this.smogu.canvas, coordinates: ZONA_KOORD, animate: true });
+        h.addLayer({ id: "ajri-smog", type: "raster", source: "ajri-smog", layout: { visibility: "none" },
+          paint: { "raster-opacity": 0.9, "raster-fade-duration": 0, "raster-resampling": "linear" } }, "trafiku");
+        nen.push("ajri-smog");
       } else {
         // grupet (kur je larg): ikona e temës + numri i objekteve
         h.addLayer({ id: id + "-klaster", type: "symbol", source: id, filter: ["has", "point_count"],
@@ -137,6 +128,7 @@ export class Harta2D {
         h.on("mouseleave", id + "-klaster", () => h.getCanvas().style.cursor = "");
       }
       this.nen = { ...(this.nen ?? {}), [id]: nen };
+      if (id === "ajri") continue;                     // smogu është sipërfaqe, s'ka objekte për të klikuar
       h.on("click", id, e => this.#popup(id, e.features[0].properties, e.lngLat));
       h.on("mouseenter", id, () => h.getCanvas().style.cursor = "pointer");
       h.on("mouseleave", id, () => h.getCanvas().style.cursor = "");
@@ -160,7 +152,7 @@ export class Harta2D {
         }
         h.setPaintProperty("trafiku-bllokim", "line-opacity", 0.25 + 0.25 * Math.sin(t / 400));
       }
-      if (this.dukshme.ajri && this.tymi.length) this.#tymi(t);
+      if (this.dukshme.ajri && this.smogu.maska) this.smogu.vizato(t);
       if (this.dukshme.policia) {
         const f = (t % 1800) / 1800;                                // 0 → 1 çdo 1,8 s
         h.setPaintProperty("policia-puls", "circle-radius", 10 + 22 * f);
@@ -168,30 +160,6 @@ export class Harta2D {
       }
     };
     requestAnimationFrame(cikli);
-  }
-
-  /** shtëllungat e tymit: lindin te stacioni, rriten, ndiqen nga era dhe zbehen (rreth 14 herë në sekondë) */
-  #tymi(t) {
-    const h = this.harta, z = h.getZoom();
-    const { drejtimi, forca } = this.era, rad = drejtimi * Math.PI / 180;
-    const lindje = Math.sin(rad), veri = Math.cos(rad);
-    const tiparet = [];
-    for (const st of this.tymi) {
-      const [lon, lat] = st.geometry.coordinates, p0 = st.properties, niveli = Math.min(p0.indeksi, 6);
-      const m_px = 40075016 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** z);   // metra për piksel në këtë zoom
-      const n = TYM_GRIMCA[niveli];
-      for (let i = 0; i < n; i++) {
-        const f = ((t / TYM_JETA) + i / n + st.faza) % 1;                       // 0 = lind, 1 = zhduket
-        const larg = f * (60 + 40 * forca) * m_px;                             // sa larg e ka çuar era (m)
-        const anash = Math.sin(t / 900 + i * 2.3) * 10 * f * m_px;             // lëkundje anash
-        const dx = lindje * larg + veri * anash, dy = veri * larg - lindje * anash;
-        tiparet.push({ type: "Feature",
-          geometry: { type: "Point", coordinates: [lon + dx / (111320 * Math.cos(lat * Math.PI / 180)), lat + dy / 110570] },
-          properties: { ...p0, img: "tym-" + niveli, sz: (0.35 + 0.95 * f) * (0.75 + 0.15 * (niveli - 4)),
-                        op: Math.sin(Math.PI * f) ** 0.8 * (0.5 + 0.12 * (niveli - 4)), rot: (i * 67 + t / 60) % 360 } });
-      }
-    }
-    h.getSource("ajri-tym")?.setData({ type: "FeatureCollection", features: tiparet });
   }
 
   async #shto_ikonen(celesi) {
@@ -207,13 +175,9 @@ export class Harta2D {
 
   async vendos(id, fc) {
     if (id === "ajri") {
-      this.tymi = te_ndotura(fc).map((f, i) => ({ ...f, faza: i * 0.37 }));
-      if (!this.tymi.length) this.harta.getSource("ajri-tym")?.setData(bosh());
-      const s = siperfaqja(fc);
-      this.harta.getSource("ajri-siperfaqja").updateImage(s ? { url: s.url, coordinates: s.koordinatat }
-                                                             : { url: BOSH_PNG, coordinates: ZONA_KOORD });
-      this.era = await era();
-      if (PA_LEVIZJE && this.tymi.length) this.#tymi(0);                  // pa animacion: një pamje e ngrirë
+      this.smogu.maska = maska(fc);
+      this.smogu.era = await era();
+      this.smogu.vizato(performance.now());             // edhe pa animacion: të paktën një pamje
       return;
     }
     // ikonat (SVG) gatitet PARA të dhënave, që çdo tile t'i gjejë menjëherë
@@ -248,4 +212,23 @@ export class Harta2D {
     this.harta.jumpTo({ center: [k.lon, k.lat], zoom: k.zoom, bearing: k.bearing ?? 0, pitch: 0 });
   }
   madhesia() { this.harta.resize(); }
+
+  /** "Mein Standort": pika blu që rreh + rrethi i saktësisë; fluturo=true → kamera shkon atje */
+  uneKetu(lon, lat, saktesia, fluturo) {
+    const h = this.harta;
+    if (!this.une) {
+      const el = Object.assign(document.createElement("div"), { className: "une-pika" });
+      this.une = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(h);
+      h.addSource("une-saktesia", { type: "geojson", data: rrethi(lon, lat, saktesia) });
+      h.addLayer({ id: "une-saktesia", type: "fill", source: "une-saktesia",
+                   paint: { "fill-color": "#1e90ff", "fill-opacity": 0.15, "fill-outline-color": "#1e90ff" } });
+    }
+    this.une.setLngLat([lon, lat]);
+    h.getSource("une-saktesia").setData(rrethi(lon, lat, saktesia));
+    if (fluturo) h.flyTo({ center: [lon, lat], zoom: Math.max(h.getZoom(), saktesia > 500 ? 13 : 16), duration: 1800 });
+  }
+  hiqMua() {
+    this.une?.remove(); this.une = null;
+    if (this.harta.getLayer("une-saktesia")) { this.harta.removeLayer("une-saktesia"); this.harta.removeSource("une-saktesia"); }
+  }
 }

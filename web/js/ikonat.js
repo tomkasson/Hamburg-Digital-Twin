@@ -62,16 +62,3 @@ export function ikona(opsionet) {
   if (!cache.has(t)) cache.set(t, rasterizo(t));
   return cache.get(t);
 }
-
-/** sprite tymi: re e butë gri, me disa "shtëllunga" të mbivendosura (përdoret nga 2D dhe 3D) */
-export function tymi(ngjyra = "#9a9a9a", madhesia = 96) {
-  const n = Math.round(madhesia * DPR), c = Object.assign(document.createElement("canvas"), { width: n, height: n });
-  const g = c.getContext("2d");
-  const shtellungat = [[0.5, 0.52, 0.34], [0.36, 0.56, 0.24], [0.64, 0.58, 0.25], [0.48, 0.38, 0.24], [0.58, 0.44, 0.2]];
-  for (const [x, y, r] of shtellungat) {
-    const gr = g.createRadialGradient(x * n, y * n, 0, x * n, y * n, r * n);
-    gr.addColorStop(0, ngjyra + "aa"); gr.addColorStop(0.55, ngjyra + "55"); gr.addColorStop(1, ngjyra + "00");
-    g.fillStyle = gr; g.beginPath(); g.arc(x * n, y * n, r * n, 0, 2 * Math.PI); g.fill();
-  }
-  return c;
-}

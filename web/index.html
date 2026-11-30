@@ -1,42 +1,46 @@
 <!DOCTYPE html>
-<html lang="sq">
+<html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hamburg-Twin · binjaku dixhital i Hamburgut</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f15">
+<title>Hamburg-Twin · Digitaler Zwilling Hamburg</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6/dist/maplibre-gl.css">
-<link rel="stylesheet" href="css/paneli.css">
+<link rel="stylesheet" href="css/paneli.css?v=4">
 </head>
 <body>
 <header id="koka">
-  <button id="palos" title="Shfaq / fshih përmbajtjen">☰</button>
-  <div class="titulli"><b>Hamburg-Twin</b><span class="sub">binjaku dixhital i qytetit</span></div>
-  <div id="pulsi" title="Gjendja e qytetit tani · përditësohet çdo minutë"></div>
-  <button id="fluturo" hidden title="Kamera rrotullohet ngadalë rreth qytetit">🎥 Fluturo</button>
-  <div class="pamja" role="group" aria-label="Pamja">
+  <button id="palos" title="Inhalt ein-/ausblenden">☰</button>
+  <div class="titulli"><b>Hamburg-Twin</b><span class="sub">Digitaler Zwilling der Stadt</span></div>
+  <div id="pulsi" title="Lage der Stadt · aktualisiert sich automatisch"></div>
+  <button id="fluturo" hidden title="Kamera kreist langsam über der Stadt">🎥 Rundflug</button>
+  <div class="pamja" role="group" aria-label="Ansicht">
     <button data-pamja="2d" class="aktiv">2D</button><button data-pamja="3d">3D</button>
   </div>
-  <span id="live" class="live" title="Live"><i></i><b id="ora-live">--:--:--</b><small id="perditesuar" class="sub"></small></span>
+  <span id="pulsi-live" class="live" title="Live-Verbindung zum Zwilling"><i></i><b id="ora-live">--:--:--</b><small id="perditesuar" class="sub"></small></span>
 </header>
 
 <main>
   <div id="harta2d" class="harta"></div>
   <div id="harta3d" class="harta" hidden></div>
-  <div id="ngarkimi">Po ngarkoj binjakun…</div>
+  <div id="ngarkimi">Zwilling wird geladen…</div>
 
   <aside id="permbajtja" class="panel">
-    <h2>Përmbajtja</h2>
+    <h2>Inhalt <button id="mbyll-permbajtje" class="vetem-celular" title="Schließen">✕</button></h2>
     <div id="permbajtja-lista"></div>
   </aside>
 
+  <button id="vendndodhja" title="Mein Standort" aria-label="Mein Standort"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <div id="lajmi" hidden></div>
+  <button id="kushtet-btn" title="Wetter und Elbe">☁️ Wetter · 🌊 Elbe</button>
   <aside id="kushtet">
-    <section id="karta-moti" class="panel karta"><div class="sub">Moti…</div></section>
-    <section id="karta-elba" class="panel karta"><div class="sub">Elba…</div></section>
+    <section id="karta-moti" class="panel karta"><div class="sub">Wetter…</div></section>
+    <section id="karta-elba" class="panel karta"><div class="sub">Elbe…</div></section>
   </aside>
 
   <footer id="koha" class="panel" hidden></footer>
 </main>
 
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js?v=4"></script>
 </body>
 </html>

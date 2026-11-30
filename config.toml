@@ -11,6 +11,7 @@ max_sensore = 80          # sa sensorë aktivë të ndjekim
 aktiv_brenda_oreve = 2    # sensor "aktiv" kur ka dërguar në kaq orë të fundit
 
 [mbledhesi]
+cdo_min = 15              # numëruesit e trafikut botojnë në blloqe 15-minutëshe
 dritarja_oreve = 2        # sa orë prapa kontrollon çdo nisje
 pa_sinjal_pas_oreve = 1   # pa të dhëna më shumë se kaq = "pa sinjal"
 
@@ -44,16 +45,19 @@ dite = 7                # sa ditë histori i jep hartës web
 
 [[qyteti.sta]]                  # ⚡ pikat e karikimit (statusi i çdo pike)
 kodi = "ladepunktet"
+cdo_min = 10                    # live vjen me MQTT (live.py); kjo është vetëm rezerva
 layer = "Status_E-Ladepunkt"
 tipi = "tekst"
 
 [[qyteti.sta]]                  # 🚲 StadtRAD: biçikleta të lira
 kodi = "stadtrad"
+cdo_min = 10                    # live vjen me MQTT (live.py); kjo është vetëm rezerva
 layer = "Fahrraeder"
 tipi = "numer"
 
 [[qyteti.sta]]                  # 🚲 StadtRAD: biçikleta transporti (E-Lastenräder)
 kodi = "stadtrad_cargo"
+cdo_min = 10                    # live vjen me MQTT (live.py); kjo është vetëm rezerva
 layer = "E-Lastenraeder"
 tipi = "numer"
 
@@ -61,10 +65,13 @@ tipi = "numer"
 # celesi: fusha që identifikon objektin (pa të: id e feature-it)
 # vlera:  fusha e vlerës · koha: fusha(t) e kohës (pa të: koha e mbledhjes)
 # lloji:  "numer" | "tekst" | "njoftim" (lista që ndryshon: mbahen vetëm aktivët)
-# ndryshime = true: ruaj matje vetëm kur vlera ndryshon (p.sh. 24 000 segmente rrugësh)
+# cdo_min: sa shpesh pyetet burimi · prova = true: shkarko gjithçka vetëm kur koha e burimit ndryshon
+# matjet ruhen gjithmonë vetëm kur vlera ndryshon
 
 [[qyteti.oaf]]                  # 🚦 gjendja reale e trafikut (Verkehrslage, ~24 000 segmente)
 kodi = "trafiku"
+cdo_min = 1                     # pyet çdo minutë, por shkarkon vetëm kur burimi ka botim të ri
+prova = true
 dataset = "verkehrslage"
 collection = "verkehrslage"
 vlera = "zustandsklasse"
@@ -74,6 +81,7 @@ ndryshime = true
 
 [[qyteti.oaf]]                  # 🅿️ parkingjet
 kodi = "parkimi"
+cdo_min = 2
 dataset = "parkhaeuser"
 collection = "parkhaeuser"
 vlera = "frei"
@@ -81,6 +89,7 @@ lloji = "numer"
 
 [[qyteti.oaf]]                  # 🅿️ Park + Ride
 kodi = "parkimi_pr"
+cdo_min = 5
 dataset = "p_und_r"
 collection = "p_und_r"
 vlera = "stellplaetze_frei"
@@ -89,6 +98,8 @@ lloji = "numer"
 
 [[qyteti.oaf]]                  # 🌫 cilësia e ajrit (Hamburger Luftmessnetz)
 kodi = "ajri"
+cdo_min = 10                    # matje çdo orë; prova e kap menjëherë kur del e reja
+prova = true
 dataset = "luftmessnetz"
 collection = "luftmessnetz_messwerte"
 celesi = "stationskuerzel"
@@ -98,6 +109,7 @@ lloji = "numer"
 
 [[qyteti.oaf]]                  # 🚓 njoftimet e Policisë (bllokime, mbyllje, kantiere)
 kodi = "policia"
+cdo_min = 2
 dataset = "verkehrsinformation"
 collection = "hauptmeldungen_aktuell"
 celesi = "id"
@@ -105,12 +117,14 @@ lloji = "njoftim"
 
 [[qyteti.oaf]]                  # 🚧 kantieret
 kodi = "kantieret"
+cdo_min = 60
 dataset = "baustellen"
 collection = "baustelle"
 lloji = "njoftim"
 
 [qyteti.moti]                   # 🌡 DWD përmes Bright Sky (pa API key)
 url = "https://api.brightsky.dev"
+cdo_min = 10
 stacioni = "01975"
 emri = "Hamburg-Fuhlsbüttel"
 lat = 53.6332
@@ -118,4 +132,5 @@ lon = 9.9881
 
 [qyteti.elba]                   # 🌊 PEGELONLINE: Hamburg St. Pauli
 url = "https://www.pegelonline.wsv.de/webservices/rest-api/v2"
+cdo_min = 5
 uuid = "d488c5cc-4de9-4631-8ce1-0db0e700b546"

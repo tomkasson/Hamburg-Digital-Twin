@@ -3,7 +3,7 @@
 // (periudha, hapi kohor, grafiku i qytetit, rrëshqitësi, filmi, Live)
 // =============================================================================
 
-export const DITET = ["E diel", "E hënë", "E martë", "E mërkurë", "E enjte", "E premte", "E shtunë"];
+export const DITET = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 
 // shkalla e ngarkesës: 0 = rrugë e qetë … 1 = piku normal … 1.2 = mbi pikun
 const NGJYRAT = [[0, "#2c7bb6"], [0.3, "#00a6ca"], [0.55, "#ffd60a"], [0.75, "#f77f00"], [0.95, "#d62828"], [1.2, "#ff006e"]];
@@ -31,11 +31,11 @@ export async function merr(url) {
 // shiriti i kohës (poshtë, si te një video player)
 const PANELI = (titulli, nentitulli, butonat) => `
   <div class="koha-butonat">
-    <button id="luaj" title="Luaj / pauzë">▶</button>
-    <select id="shpejtesia" title="Shpejtësia">
+    <button id="luaj" title="Abspielen / Pause">▶</button>
+    <select id="shpejtesia" title="Geschwindigkeit">
       <option value="250">1×</option><option value="120" selected>2×</option><option value="50">5×</option>
     </select>
-    <button id="live" title="Kalo te matja më e fundit dhe përditëso vetë">● Live</button>
+    <button id="live" title="Zur neuesten Messung springen und automatisch aktualisieren">● Live</button>
   </div>
   <div class="koha-ora"><div id="ora">--:--</div><div id="dita" class="sub">–</div></div>
   <div class="koha-rreshqitesi">
@@ -43,19 +43,19 @@ const PANELI = (titulli, nentitulli, butonat) => `
     <input id="rreshqitesi" type="range" min="0" max="0" value="0">
   </div>
   <div class="koha-periudha">
-    <select id="periudha" title="Periudha">
-      <option value="24h" selected>24 orët e fundit</option>
-      <option value="sot">Sot</option>
-      <option value="dje">Dje</option>
-      <option value="7d">7 ditët e fundit</option>
-      <option value="dita">Një ditë…</option>
-      <option value="lire">Interval i lirë…</option>
+    <select id="periudha" title="Zeitraum">
+      <option value="24h" selected>Letzte 24 Stunden</option>
+      <option value="sot">Heute</option>
+      <option value="dje">Gestern</option>
+      <option value="7d">Letzte 7 Tage</option>
+      <option value="dita">Ein Tag…</option>
+      <option value="lire">Freier Zeitraum…</option>
     </select>
-    <select id="hapi" title="Hapi kohor"><option value="15" selected>15 min</option><option value="60">1 orë</option></select>
+    <select id="hapi" title="Zeitschritt"><option value="15" selected>15 Min.</option><option value="60">1 Std.</option></select>
     <span id="zgjedh-diten" hidden><input type="date" id="dita-input"></span>
     <span id="zgjedh-lire" hidden>
       <input type="datetime-local" id="nga-input" step="900">–<input type="datetime-local" id="deri-input" step="900">
-      <button id="shfaq">Shfaq</button>
+      <button id="shfaq">Anzeigen</button>
     </span>
     ${butonat}
   </div>`;
@@ -96,7 +96,7 @@ export function krijoKontrollin({ panel, titulli, nentitulli, butonat = "", neKu
     K.S = await merr(url_e_serise());
     if (!K.S.kohet.length) {
       totali = []; $("ora").textContent = "--:--";
-      $("dita").textContent = "Nuk ka të dhëna për këtë periudhë."; $("rreshqitesi").max = 0;
+      $("dita").textContent = "Keine Daten für diesen Zeitraum."; $("rreshqitesi").max = 0;
       vizato_kursorin(); return;
     }
     $("rreshqitesi").max = K.S.kohet.length - 1;

@@ -138,3 +138,13 @@ SELECT o.burimi, o.emri, m.koha, m.vlera_num, m.vlera_tekst, m.te_dhena, o.geom
 FROM qyteti.objektet o
 JOIN LATERAL (SELECT * FROM qyteti.matjet WHERE objekt_id = o.id ORDER BY koha DESC LIMIT 1) m ON true
 WHERE o.burimi IN ('moti', 'elba');
+
+-- ---------------------------------------------------------------------
+-- ⏱ Orari i mbledhjes: kur u pyet çdo burim, çfarë versioni kishte, kur ndryshoi realisht
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS qyteti.orari (
+    burimi     text PRIMARY KEY,
+    kontrolli  timestamptz,       -- kur u pyet herën e fundit
+    versioni   text,              -- koha që raportoi burimi (nëse s'ndryshon, s'shkarkohet sërish)
+    ndryshuar  timestamptz        -- kur ndryshoi diçka realisht → sinjal për hartën live
+);

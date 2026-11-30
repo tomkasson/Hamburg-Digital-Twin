@@ -38,10 +38,11 @@ async function apliko(emri) {
 }
 
 // --- numëruesit: sensorët + shiriti i kohës -------------------------------------
+const STATUSI = { "aktiv": "aktiv", "pa sinjal": "kein Signal" };
 const teksti_numeruesit = p => {
   const v = K?.S?.vlera[p.ds]?.[K.i], n = K?.S?.ngarkesa[p.ds]?.[K.i];
-  return `<b>🔢 ${p.rruga ?? "Pika " + p.zaehlstelle}</b><br><span class="sub">Pika ${p.zaehlstelle} · ${p.statusi ?? ""}</span><br>
-    ${v == null ? "pa matje" : `<b>${v * K.S.ne_ore}</b> automjete/orë · ngarkesa <b>${Math.round(n * 100)}%</b>`}`;
+  return `<b>🔢 ${p.rruga ?? "Zählstelle " + p.zaehlstelle}</b><br><span class="sub">Zählstelle ${p.zaehlstelle} · ${STATUSI[p.statusi] ?? p.statusi ?? ""}</span><br>
+    ${v == null ? "keine Messung" : `<b>${v * K.S.ne_ore}</b> Fahrzeuge/Std. · Auslastung <b>${Math.round(n * 100)}%</b>`}`;
 };
 async function nis_numeruesit() {
   sensoret ??= await merr("/api/sensoret");
@@ -62,7 +63,7 @@ async function nis_numeruesit() {
 function vizato_permbajtjen() {
   $("permbajtja-lista").innerHTML = GRUPET.map(g => `
     <section class="grup ${g.vetem3d && pamja !== "3d" ? "joaktiv" : ""}">
-      <h3>${g.emri}${g.vetem3d && pamja !== "3d" ? ' <span class="sub">· vetëm në 3D</span>' : ""}</h3>
+      <h3>${g.emri}${g.vetem3d && pamja !== "3d" ? ' <span class="sub">· nur in 3D</span>' : ""}</h3>
       ${g.shtresat.map(s => {
         const n = teDhenat.cache[s.id]?.features.length;
         return `<label class="shtresa ${aktive.has(s.id) ? "on" : ""}">
@@ -103,11 +104,24 @@ async function kalo(tek) {
   pamjet[tek].vendosKameren(kamera);
   vizato_permbajtjen();
   await apliko(tek);
+  if (vendi) { pamjet[tek]?.uneKetu(...vendi, false); }
   if (K?.S) pamjet[tek].kuadri(K.S, K.i);
   history.replaceState(null, "", tek === "3d" ? "#3d" : "#");
 }
 document.querySelectorAll("[data-pamja]").forEach(b => b.addEventListener("click", () => kalo(b.dataset.pamja)));
 $("palos").addEventListener("click", () => document.body.classList.toggle("pa-permbajtje"));
+
+// --- celulari: përmbajtja si sirtar, moti/Elba si fletë nga poshtë ----------------------
+const CELULAR = matchMedia("(max-width: 760px)");
+if (CELULAR.matches) document.body.classList.add("pa-permbajtje");          // në telefon: harta fillimisht e lirë
+$("mbyll-permbajtje").addEventListener("click", () => document.body.classList.add("pa-permbajtje"));
+$("kushtet-btn").addEventListener("click", () => document.body.classList.toggle("hap-kushtet"));
+for (const id of ["harta2d", "harta3d"])                                     // prek hartën → mbyll panelet
+  $(id).addEventListener("pointerdown", () => {
+    if (!CELULAR.matches) return;
+    document.body.classList.add("pa-permbajtje");
+    document.body.classList.remove("hap-kushtet");
+  });
 
 // --- pulsi i qytetit: ora live + numrat kryesorë --------------------------------------
 const nr = v => v == null ? "–" : Math.round(v).toLocaleString("de-DE");
@@ -116,25 +130,66 @@ async function rifresko_pulsin() {
   const p = await merr("/api/permbledhja");
   const t = p.trafiku ?? {}, gjithsej = Object.values(t).reduce((a, b) => a + b, 0) || 1;
   const vlerat = {
-    rrjedh: ["🚦", `${nr(100 * (t.fliessend ?? 0) / gjithsej)} %`, "rrjedh"],
-    dendur: ["🟠", nr((t.dicht ?? 0) + (t["zäh"] ?? 0) + (t.stau ?? 0)), "rrugë të ngarkuara"],
-    bllokime: ["🚓", nr(p.bllokime), "bllokime"],
-    ajri: p.ajri_ndotur ? ["🌫️", nr(p.ajri_ndotur), "stacione me smog"] : ["🌿", "ajër i pastër", ""],
-    parkimi: ["🅿️", nr(p.parkimi), "vende të lira"],
-    karikimi: ["⚡", `${nr(p.karikimi?.te_lira)}/${nr(p.karikimi?.gjithsej)}`, "pika të lira"],
-    bicikleta: ["🚲", nr(p.bicikleta), "biçikleta"],
+    rrjedh: ["🚦", `${nr(100 * (t.fliessend ?? 0) / gjithsej)} %`, "fließend"],
+    dendur: ["🟠", nr((t.dicht ?? 0) + (t["zäh"] ?? 0) + (t.stau ?? 0)), "belastete Abschnitte"],
+    bllokime: ["🚓", nr(p.bllokime), "Störungen"],
+    ajri: p.ajri_ndotur ? ["🌫️", nr(p.ajri_ndotur), "Stationen mit Smog"] : ["🌿", "Luft sauber", ""],
+    parkimi: ["🅿️", nr(p.parkimi), "freie Parkplätze"],
+    karikimi: ["⚡", `${nr(p.karikimi?.te_lira)}/${nr(p.karikimi?.gjithsej)}`, "Ladepunkte frei"],
+    bicikleta: ["🚲", nr(p.bicikleta), "StadtRäder"],
   };
   $("pulsi").innerHTML = Object.entries(vlerat).map(([k, [ik, v, t]]) =>
     `<span class="${pulsi_para[k] !== undefined && pulsi_para[k] !== v ? "ndryshoi" : ""}">${ik} <b>${v}</b> ${t}</span>`).join("");
   pulsi_para = Object.fromEntries(Object.entries(vlerat).map(([k, [, v]]) => [k, v]));
   if (p.koha) {
     const min = Math.max(0, Math.round((Date.now() - Date.parse(p.koha)) / 60000));
-    $("perditesuar").textContent = min < 1 ? "të dhëna tani" : `të dhëna para ${min} min`;
+    $("perditesuar").textContent = min < 1 ? "Daten aktuell" : `Daten vor ${min} Min.`;
   }
 }
 setInterval(() => $("ora-live").textContent = new Date().toLocaleTimeString("de-DE"), 1000);
 rifresko_pulsin().catch(console.error);
-setInterval(() => rifresko_pulsin().catch(() => {}), 60 * 1000);
+setInterval(() => rifresko_pulsin().catch(() => {}), 5 * 60 * 1000);   // rezervë
+
+// --- live: serveri njofton sapo ndryshon diçka → rifreskohet vetëm ajo pjesë --------
+let rifresko_kushtet = null;
+teDhenat.neLive = shtresat => {
+  rifresko_pulsin().catch(() => {});
+  if (shtresat.some(s => s === "moti" || s === "elba")) rifresko_kushtet?.();
+};
+teDhenat.neLidhje = po => {
+  $("pulsi-live").classList.toggle("shkeputur", !po);
+  $("pulsi-live").title = po ? "Live: die Karte aktualisiert sich, sobald sich etwas ändert" : "Live-Verbindung unterbrochen – verbinde neu…";
+};
+
+// --- "Mein Standort": GPS i telefonit/kompjuterit, ndiqet derisa ta fikësh ----------------
+let vendi = null, ndjekja = null;
+function lajm(t) {
+  const el = $("lajmi"); el.textContent = t; el.hidden = false;
+  clearTimeout(lajm.t); lajm.t = setTimeout(() => el.hidden = true, 4000);
+}
+$("vendndodhja").addEventListener("click", () => {
+  const btn = $("vendndodhja");
+  if (ndjekja != null) {                                          // shtypja e dytë: fik
+    navigator.geolocation.clearWatch(ndjekja); ndjekja = null; vendi = null;
+    btn.classList.remove("aktiv", "kerkon");
+    for (const p of Object.values(pamjet)) p?.hiqMua?.();
+    return;
+  }
+  if (!("geolocation" in navigator)) return lajm("Standort wird von diesem Browser nicht unterstützt.");
+  btn.classList.add("kerkon");
+  let ePara = true;
+  ndjekja = navigator.geolocation.watchPosition(poz => {
+    const { longitude: lon, latitude: lat, accuracy } = poz.coords;
+    vendi = [lon, lat, accuracy];
+    btn.classList.remove("kerkon"); btn.classList.add("aktiv");
+    pamjet[pamja]?.uneKetu(lon, lat, accuracy, ePara);
+    ePara = false;
+  }, gabim => {
+    navigator.geolocation.clearWatch(ndjekja); ndjekja = null;
+    btn.classList.remove("kerkon", "aktiv");
+    lajm(gabim.code === 1 ? "Standortzugriff wurde nicht erlaubt (Browser-Einstellungen)." : "Standort konnte nicht ermittelt werden.");
+  }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+});
 
 // --- 3D: fluturimi rreth qytetit ------------------------------------------------------
 $("fluturo").addEventListener("click", e => {
@@ -145,7 +200,7 @@ $("fluturo").addEventListener("click", e => {
 // --- nisja ----------------------------------------------------------------------------
 vizato_permbajtjen();
 $("koha").hidden = !aktive.has("numeruesit");
-nis_kushtet($("karta-moti"), $("karta-elba")).catch(console.error);
+nis_kushtet($("karta-moti"), $("karta-elba")).then(f => rifresko_kushtet = f).catch(console.error);
 await apliko("2d");
 $("ngarkimi").remove();
 if (location.hash === "#3d") kalo("3d");

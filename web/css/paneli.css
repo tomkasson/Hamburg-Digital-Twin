@@ -38,6 +38,7 @@ select, input[type=date], input[type=datetime-local] { background: var(--panel-2
 @keyframes rrahje { 0% { box-shadow: 0 0 0 0 rgba(46,204,113,.7); } 70% { box-shadow: 0 0 0 9px rgba(46,204,113,0); }
                     100% { box-shadow: 0 0 0 0 rgba(46,204,113,0); } }
 .live b { font-variant-numeric: tabular-nums; font-size: 13px; }
+.live.shkeputur i { background: #7f8c8d; animation: none; }
 #fluturo.aktiv { background: var(--accent); color: #06121c; }
 @media (prefers-reduced-motion: reduce) { .live i, #pulsi .ndryshoi b { animation: none; } }
 @media (max-width: 1750px) { #pulsi span:nth-child(n+6) { display: none; } }
@@ -105,6 +106,19 @@ body.pa-permbajtje #koha { left: 12px; }
 .koha-periudha { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 #live.aktiv { background: #d62828; border-color: #d62828; }
 
+/* --- Mein Standort -------------------------------------------------------- */
+#vendndodhja { position: absolute; z-index: 6; right: 10px; top: 112px; width: 36px; height: 36px; padding: 0;
+               display: grid; place-items: center; border-radius: 10px; background: var(--panel); color: #c6cfdc;
+               backdrop-filter: blur(8px); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+#vendndodhja.aktiv { color: #1e90ff; }
+#vendndodhja.kerkon svg { animation: kerkon 1s linear infinite; }
+@keyframes kerkon { 50% { opacity: .3; } }
+.une-pika { width: 16px; height: 16px; border-radius: 50%; background: #1e90ff; border: 3px solid #fff;
+            box-shadow: 0 0 0 0 rgba(30,144,255,.6); animation: une-rreh 2s infinite; }
+@keyframes une-rreh { 70% { box-shadow: 0 0 0 14px rgba(30,144,255,0); } 100% { box-shadow: 0 0 0 0 rgba(30,144,255,0); } }
+#lajmi { position: absolute; z-index: 12; left: 50%; top: 14px; transform: translateX(-50%); max-width: 90vw;
+         background: #2b1d1d; border: 1px solid #6b2f2f; color: #ffd7d7; border-radius: 10px; padding: 8px 14px; font-size: 13px; }
+
 /* --- popup ----------------------------------------------------------------- */
 .maplibregl-popup-content, .popup3d { background: #161b24; color: var(--ink); border: 1px solid var(--line);
   border-radius: 10px; padding: 10px 12px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
@@ -116,3 +130,77 @@ body.pa-permbajtje #koha { left: 12px; }
 .cesium-viewer-bottom { left: auto !important; right: 8px; }
 
 @media (max-width: 1100px) { #kushtet { display: none; } #koha { right: 12px; } }
+/* =============================================================================
+   Tablet & Handy
+   ============================================================================= */
+.vetem-celular { display: none; }
+#kushtet-btn { display: none; }
+
+/* Tablet: Wetter/Elbe nur auf Knopfdruck */
+@media (max-width: 1100px) {
+  #kushtet-btn { display: block; position: absolute; z-index: 6; right: 56px; top: 12px; border-radius: 20px;
+                 padding: 7px 12px; background: var(--panel); backdrop-filter: blur(8px); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  body.hap-kushtet #kushtet { display: flex; top: 54px; }
+}
+
+/* Handy */
+@media (max-width: 760px) {
+  :root { --koka: 50px; --rripi: 36px; }
+  html, body { font-size: 15px; }
+
+  /* Kopfzeile: kompakt; Live-Puls als wischbare Leiste darunter */
+  #koka { gap: 8px; padding: 0 8px; padding-top: env(safe-area-inset-top); height: calc(var(--koka) + env(safe-area-inset-top)); }
+  #koka .titulli .sub, #ora-live, #perditesuar { display: none; }
+  #koka .titulli { flex: 1; min-width: 0; }
+  #koka .titulli b { font-size: 15px; white-space: nowrap; }
+  #palos { padding: 6px 11px; font-size: 18px; }
+  .pamja button { padding: 7px 13px; }
+  #fluturo { font-size: 0; padding: 6px 9px; }
+  #fluturo::before { content: "🎥"; font-size: 16px; }
+  .live { padding: 0 4px; }
+
+  #pulsi { position: fixed; z-index: 9; left: 0; right: 0; top: calc(var(--koka) + env(safe-area-inset-top));
+           height: var(--rripi); justify-content: flex-start; gap: 6px; padding: 5px 8px; overflow-x: auto;
+           scrollbar-width: none; background: #0b0f15; border-bottom: 1px solid var(--line); scroll-snap-type: x proximity; }
+  #pulsi::-webkit-scrollbar { display: none; }
+  #pulsi span, #pulsi span:nth-child(n) { display: inline-flex !important; flex: none; padding: 2px 10px; border-radius: 14px;
+           background: var(--panel-2); border: 1px solid var(--line); font-size: 12.5px; scroll-snap-align: start; align-items: center; }
+  main { top: calc(var(--koka) + var(--rripi) + env(safe-area-inset-top)); }
+
+  /* Inhalt: Schublade von links, schließt beim Tippen auf die Karte */
+  #permbajtja { top: 0; left: 0; bottom: 0; width: min(86vw, 330px); border-radius: 0 14px 14px 0; z-index: 8;
+                padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); transition: transform .25s ease;
+                box-shadow: 8px 0 30px rgba(0,0,0,.5); }
+  body.pa-permbajtje #permbajtja { display: block; transform: translateX(-105%); box-shadow: none; }
+  #permbajtja h2 { display: flex; justify-content: space-between; align-items: center; }
+  .vetem-celular { display: inline-block; }
+  #mbyll-permbajtje { border: 0; background: none; font-size: 18px; padding: 2px 8px; color: var(--mute); }
+  .shtresa { padding: 10px 6px; }
+  .shtresa input { width: 18px; height: 18px; }
+  .legjenda { padding-left: 42px; }
+
+  /* Wetter & Elbe: Knopf unten rechts, Karten als wischbares Blatt von unten */
+  #kushtet-btn { top: auto; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); font-size: 14px; padding: 9px 14px; }
+  #kushtet, body.hap-kushtet #kushtet { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 62vh;
+           flex-direction: row; gap: 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+           padding: 10px 10px calc(64px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(11,15,21,.85) 30%); }
+  #kushtet .karta { flex: 0 0 88vw; max-width: 380px; scroll-snap-align: center; overflow-y: auto; max-height: calc(62vh - 74px); }
+  body.hap-kushtet #kushtet-btn { background: var(--accent); color: #06121c; }
+  .parashikimi { grid-template-columns: repeat(8, minmax(30px, 1fr)); overflow-x: auto; }
+
+  /* Zeitleiste: volle Breite unten */
+  #koha, body.pa-permbajtje #koha { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); padding: 8px;
+           grid-template-columns: auto 1fr; gap: 6px 10px; }
+  .koha-rreshqitesi { grid-column: 1 / -1; }
+  body:has(#koha:not([hidden])) #kushtet-btn { bottom: calc(150px + env(safe-area-inset-bottom)); }
+  select, input { font-size: 16px; }                          /* iPhone zoomt sonst beim Antippen */
+
+  /* Karten-Elemente */
+  .maplibregl-ctrl-top-right { top: 4px; }
+  #vendndodhja { top: 108px; width: 40px; height: 40px; }
+  .maplibregl-ctrl-bottom-right, .cesium-viewer-bottom { margin-bottom: calc(58px + env(safe-area-inset-bottom)); }
+  .cesium-widget-credits { transform: scale(.7); transform-origin: right bottom; }
+  .maplibregl-popup-content, .popup3d { font-size: 14px; max-width: 80vw; }
+  .popup3d { left: 8px !important; right: 8px; max-width: none; top: auto !important; bottom: 80px; }
+}
+

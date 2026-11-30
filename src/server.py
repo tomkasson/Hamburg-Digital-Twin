@@ -8,16 +8,19 @@ API:
   /api/sensoret  GeoJSON i sensorëve të makinave
   /api/seria     ngarkesa e çdo sensori: ?nga=2026-11-26T00:00&deri=2026-11-27T00:00&hapi=15|60
   /api/shtresa/<emri>  GeoJSON, gjendja tani: trafiku · parkimi · karikimi · stadtrad · ajri · policia · kantieret
+  /api/live      Server-Sent Events: emri i shtresës sapo ndryshon (shih live.py)
   /api/permbledhja  pulsi i qytetit (numrat kryesorë, për kokën e aplikacionit)
   /api/moti      moti tani + parashikimi 24 orë + paralajmërimet DWD + 24 orë histori
   /api/elba      niveli i Elbës tani + vlerat karakteristike + 36 orë histori
 """
 
 import json
+import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import db
+import live
 from konfig import CFG, RRENJA, logger
 
 log = logger("server")
@@ -125,7 +128,8 @@ def permbledhja(conn) -> dict:
           'bicikleta', (SELECT sum(bicikleta) FROM qyteti.v_stadtrad_tani),
           'ajri',      (SELECT round(avg(indeksi), 1) FROM qyteti.v_ajri_tani),
           'ajri_ndotur', (SELECT count(*) FROM qyteti.v_ajri_tani WHERE indeksi >= 4),
-          'koha',      greatest((SELECT max(koha) FROM trafiku.mbledhjet), (SELECT max(koha_fundit) FROM qyteti.objektet))
+          'koha',      coalesce((SELECT max(kontrolli) FROM qyteti.orari WHERE burimi = 'trafiku'),
+                                greatest((SELECT max(koha) FROM trafiku.mbledhjet), (SELECT max(koha_fundit) FROM qyteti.objektet)))
         )""").fetchone()[0]
 
 
@@ -138,10 +142,19 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(WEB), **kw)
 
+    def end_headers(self):
+        # skedarët e faqes: shfletuesi (sidomos në telefon) duhet të pyesë çdo herë nëse ka version të ri,
+        # përndryshe mban CSS/JS të vjetër pas çdo ndryshimi (përgjigjja 304 e bën këtë të shpejtë)
+        if not self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def do_GET(self):
         url = urlparse(self.path)
         if not url.path.startswith("/api/"):
             return super().do_GET()
+        if url.path == "/api/live":
+            return self.live()
         try:
             with db.lidhu() as conn:
                 if url.path == "/api/rruget":
@@ -173,14 +186,35 @@ class Handler(SimpleHTTPRequestHandler):
             log.exception(f"Gabim te {url.path}")
             self.send_error(500, str(e))
 
-    def log_message(self, fmt, *args):      # pa zhurmë në konsolë për çdo skedar
-        if "/api/" in (args[0] if args else ""):
-            log.info(fmt % args)
+    def live(self):
+        """Server-Sent Events: lidhja mbetet e hapur; kur ndryshon një shtresë, dërgohet emri i saj."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        nr = live.LAJMET.nr
+        try:
+            self.wfile.write(b"retry: 5000\n\n"); self.wfile.flush()
+            while True:
+                nr_ri, shtresat = live.LAJMET.prit(nr, 25)
+                if shtresat:                            # mblidh për 1,5 s ndryshimet që vijnë njëra pas tjetrës
+                    time.sleep(1.5)
+                    nr_ri, shtresat = live.LAJMET.prit(nr, 0)
+                nr = nr_ri
+                mesazhi = f"data: {json.dumps(shtresat)}\n\n" if shtresat else ": ping\n\n"
+                self.wfile.write(mesazhi.encode("utf-8")); self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass                                        # shfletuesi u mbyll
+
+    def log_message(self, fmt, *args):      # log vetëm gabimet (jo çdo kërkesë)
+        if len(args) > 1 and str(args[1])[:1] in "45":
+            log.warning(fmt % args)
 
 
 if __name__ == "__main__":
     port = CFG["server"]["port"]
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    live.nis()                              # vëzhguesi + MQTT, në sfond
     log.info(f"Harta: http://localhost:{port}   (Ctrl+C për ta ndalur)")
     try:
         server.serve_forever()
