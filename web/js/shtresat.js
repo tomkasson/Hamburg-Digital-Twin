@@ -51,6 +51,8 @@ export const GRUPET = [
   { emri: "3D", vetem3d: true, shtresat: [
     { id: "ndertesat", ikona: "🏛️", emri: "Gebäude LoD2", info: "basemap.de · amtlich", aktiv: true, lloji: "3d" },
     { id: "ngjyrat_lod2", ikona: "🎨", emri: "Originalfarben", info: "rote Dächer, graue Wände", lloji: "3d" },
+    { id: "efektet", ikona: "🌦️", emri: "Wetter-Effekte", info: "Regen, Schnee, Nebel · live DWD", aktiv: true, lloji: "3d" },
+    { id: "etiketat", ikona: "🏷️", emri: "Info-Karten", info: "Orte · Elbe-Pegel · Wetter", aktiv: true, lloji: "3d" },
   ]},
 ];
 /** si vizatohet çdo shtresë me pika: forma e distinktivit + piktogrami */

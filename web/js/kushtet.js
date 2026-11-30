@@ -3,9 +3,9 @@
 // =============================================================================
 import { merr } from "./te-dhenat.js";
 
-const IKONAT = { "clear-day": "☀️", "clear-night": "🌙", "partly-cloudy-day": "⛅", "partly-cloudy-night": "☁️",
+export const IKONAT = { "clear-day": "☀️", "clear-night": "🌙", "partly-cloudy-day": "⛅", "partly-cloudy-night": "☁️",
   cloudy: "☁️", fog: "🌫️", wind: "💨", rain: "🌧️", sleet: "🌨️", snow: "❄️", hail: "🌨️", thunderstorm: "⛈️" };
-const PERSHKRIMI = { "clear-day": "Klar", "clear-night": "Klare Nacht", "partly-cloudy-day": "Teils bewölkt",
+export const PERSHKRIMI = { "clear-day": "Klar", "clear-night": "Klare Nacht", "partly-cloudy-day": "Teils bewölkt",
   "partly-cloudy-night": "Teils bewölkt", cloudy: "Bewölkt", fog: "Nebel", wind: "Windig", rain: "Regen",
   sleet: "Schneeregen", snow: "Schnee", hail: "Hagel", thunderstorm: "Gewitter" };
 const RREZIKU = { minor: ["#f1c40f", "leicht"], moderate: ["#e67e22", "markant"], severe: ["#e74c3c", "Unwetter"],

@@ -125,6 +125,24 @@ body.pa-permbajtje #koha { left: 12px; }
 .maplibregl-popup-tip { border-top-color: #161b24 !important; border-bottom-color: #161b24 !important; }
 .maplibregl-popup-close-button { color: var(--mute); font-size: 16px; padding: 0 6px; }
 .popup3d { position: absolute; z-index: 6; max-width: 320px; }
+
+/* --- etiketat pezull në 3D ---------------------------------------------------- */
+/* pika e ankorimit është në fund të vijës; --zh = gjatësia e vijës nën etiketë */
+.etiketat3d { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.etiketa3d { --zh: 22px; position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform;
+             transform-origin: 50% calc(100% + var(--zh)); transition: opacity .3s; }
+.etiketa3d::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: var(--zh);
+                    background: linear-gradient(to bottom, rgba(74,163,223,.9), rgba(74,163,223,.1)); }
+.etiketa3d::before { content: ""; position: absolute; left: calc(50% - 3px); top: calc(100% + var(--zh) - 3px);
+                     width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.etiketa3d.vend > span { display: block; font-size: 12px; font-weight: 600; letter-spacing: .3px; padding: 3px 8px;
+  border-radius: 6px; background: rgba(11,15,21,.72); border: 1px solid rgba(74,163,223,.35); color: #dbe6f3; }
+.etiketa3d.karta { --zh: 40px; padding: 9px 12px; border-radius: 10px;
+  background: linear-gradient(160deg, rgba(23,30,42,.92), rgba(11,15,21,.88)); border: 1px solid rgba(74,163,223,.45);
+  box-shadow: 0 8px 28px rgba(0,0,0,.45); backdrop-filter: blur(6px); }
+.et-koka { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--mute); }
+.et-vlera { font-size: 26px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.et-vlera small { font-size: 13px; font-weight: 500; color: var(--mute); }
 .popup3d .mbyll { position: absolute; top: 2px; right: 4px; border: 0; background: none; padding: 0 4px; color: var(--mute); }
 .maplibregl-ctrl-top-right { top: 0; }
 .cesium-viewer-bottom { left: auto !important; right: 8px; }

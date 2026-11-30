@@ -11,7 +11,15 @@ import { Harta2D } from "./harta2d.js";
 const $ = id => document.getElementById(id);
 const ruajtur = (() => { try { return JSON.parse(localStorage.getItem("ht-shtresat")); } catch { return null; } })();
 const aktive = new Set(ruajtur ?? Object.values(SHTRESAT).filter(s => s.aktiv).map(s => s.id));
-const ruaj = () => { try { localStorage.setItem("ht-shtresat", JSON.stringify([...aktive])); } catch {} };
+// shtresat e reja që janë aktive si parazgjedhje ndizen edhe për ata që kanë një gjendje të ruajtur
+const njohura = (() => { try { return JSON.parse(localStorage.getItem("ht-shtresat-njohura")); } catch { return null; } })();
+if (ruajtur && njohura) for (const s of Object.values(SHTRESAT)) if (s.aktiv && !njohura.includes(s.id)) aktive.add(s.id);
+const ruaj = () => { try {
+  localStorage.setItem("ht-shtresat", JSON.stringify([...aktive]));
+  localStorage.setItem("ht-shtresat-njohura", JSON.stringify(Object.keys(SHTRESAT)));
+} catch {} };
+if (ruajtur && !njohura) { for (const id of ["efektet", "etiketat"]) aktive.add(id); }
+ruaj();
 
 const pamjet = { "2d": new Harta2D($("harta2d")), "3d": null };
 let pamja = "2d";
@@ -90,7 +98,7 @@ async function kalo(tek) {
   if (tek === pamja) return;
   const kamera = pamjet[pamja].kamera();
   if (tek === "3d" && !pamjet["3d"]) {
-    const { Harta3D } = await import("./harta3d.js");
+    const { Harta3D } = await import("./harta3d.js?v=5");
     $("harta3d").hidden = false;
     pamjet["3d"] = new Harta3D($("harta3d"));
   }
@@ -154,7 +162,10 @@ setInterval(() => rifresko_pulsin().catch(() => {}), 5 * 60 * 1000);   // rezerv
 let rifresko_kushtet = null;
 teDhenat.neLive = shtresat => {
   rifresko_pulsin().catch(() => {});
-  if (shtresat.some(s => s === "moti" || s === "elba")) rifresko_kushtet?.();
+  if (shtresat.some(s => s === "moti" || s === "elba")) {
+    rifresko_kushtet?.();
+    pamjet["3d"]?.rifreskoKushtet?.().catch(() => {});
+  }
 };
 teDhenat.neLidhje = po => {
   $("pulsi-live").classList.toggle("shkeputur", !po);
